@@ -1,0 +1,185 @@
+// Small geometry helpers. All dimensions in mm.
+import * as THREE from 'three';
+import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+
+export const TAU = Math.PI * 2;
+/** Hard edges above `angle`, smooth below it. Triangles without area are dropped first. */
+export const smooth = (g, angle = 0.6) => {
+  const p = (g.index ? g.toNonIndexed() : g).attributes.position, keep = [];
+  const [a, b, c] = [0, 1, 2].map(() => new THREE.Vector3());
+  for (let i = 0; i < p.count; i += 3) {
+    a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1); c.fromBufferAttribute(p, i + 2);
+    const flat = b.clone().sub(a).cross(c.clone().sub(a)).lengthSq() < 1e-14;
+    if (!flat) keep.push(...a, ...b, ...c);
+  }
+  const clean = new THREE.BufferGeometry();
+  clean.setAttribute('position', new THREE.Float32BufferAttribute(keep, 3));
+  const out = toCreasedNormals(clean, angle);
+  out.normalizeNormals();
+  return out;
+};
+export const merge = (list) =>
+  mergeGeometries(list.map((g) => {
+    const n = g.index ? g.toNonIndexed() : g;
+    for (const k of Object.keys(n.attributes)) if (!['position', 'normal'].includes(k)) n.deleteAttribute(k);
+    return n;
+  }));
+
+/** Flip a closed solid whose triangles face inward. */
+export const outward = (g) => {
+  const n = g.index ? g.toNonIndexed() : g, p = n.attributes.position;
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  let volume = 0;
+  for (let i = 0; i < p.count; i += 3) {
+    a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1); c.fromBufferAttribute(p, i + 2);
+    volume += a.dot(b.cross(c));
+  }
+  if (volume < 0)
+    for (const attr of Object.values(n.attributes))
+      for (let i = 0; i < attr.count; i += 3)
+        for (let k = 0; k < attr.itemSize; k++) {
+          const t = attr.getComponent(i + 1, k);
+          attr.setComponent(i + 1, k, attr.getComponent(i + 2, k));
+          attr.setComponent(i + 2, k, t);
+        }
+  return n;
+};
+
+/** Solid of revolution around Y from [radius, y] points, sharp corners kept. */
+export const lathe = (pts, seg = 128, start = 0, length = TAU) => {
+  const g = new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), seg, start, length);
+  return smooth(outward(g), 0.5);
+};
+export const alongZ = (g) => g.rotateX(Math.PI / 2);
+
+/** Cylinder along Z with chamfered ends; `hole` makes a tube. */
+export const barZ = (r, z0, z1, { hole = 0, chamfer = 0.6, seg = 96 } = {}) => {
+  const p = hole
+    ? [[hole, z0 + chamfer], [hole + chamfer, z0], [r - chamfer, z0], [r, z0 + chamfer], [r, z1 - chamfer], [r - chamfer, z1], [hole + chamfer, z1], [hole, z1 - chamfer], [hole, z0 + chamfer]]
+    : [[0, z0], [r - chamfer, z0], [r, z0 + chamfer], [r, z1 - chamfer], [r - chamfer, z1], [0, z1]];
+  return alongZ(lathe(p, seg));
+};
+
+/** Extrude an XY shape between z0 and z1 with a rounded edge that stays inside those limits. */
+export const slab = (shape, z0, z1, bevel = 0, seg = 40) => {
+  const g = new THREE.ExtrudeGeometry(shape, {
+    depth: z1 - z0 - 2 * bevel, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel,
+    bevelOffset: -bevel, bevelSegments: 3, curveSegments: seg,
+  });
+  g.translate(0, 0, z0 + bevel);
+  return smooth(g, 0.2);
+};
+export const poly = (pts) => new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
+export const circlePath = (x, y, r) => new THREE.Path().absarc(x, y, r, 0, TAU, true);
+export const hex = (r, y0, y1) => new THREE.CylinderGeometry(r, r, y1 - y0, 6).translate(0, (y0 + y1) / 2, 0);
+
+/** Regular grid surface from f(i/n, j/m) -> [x, y, z]. */
+export const grid = (n, m, f) => {
+  const pos = [], idx = [];
+  for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) pos.push(...f(i / n, j / m));
+  for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
+    const a = i * (m + 1) + j, b = a + m + 1;
+    idx.push(a, a + 1, b, b, a + 1, b + 1);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  return g;
+};
+
+/** Annulus sector around Y: angles in radians from +X toward -Z. */
+export const sector = (r0, r1, a0, a1, y0, y1, bevel = 0) => {
+  const s = new THREE.Shape();
+  s.absarc(0, 0, r1, a0, a1, false);
+  s.absarc(0, 0, r0, a1, a0, true);
+  s.closePath();
+  return slab(s, y0, y1, bevel, 64).rotateX(-Math.PI / 2);
+};
+
+/** Turn every triangle so its normal agrees with dir(centre of the triangle). */
+export const facing = (g, dir) => {
+  const n = g.index ? g.toNonIndexed() : g, p = n.attributes.position;
+  const [a, b, c, o] = [0, 1, 2, 3].map(() => new THREE.Vector3());
+  for (let i = 0; i < p.count; i += 3) {
+    a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1); c.fromBufferAttribute(p, i + 2);
+    o.copy(a).add(b).add(c).divideScalar(3);
+    const normal = b.clone().sub(a).cross(c.clone().sub(a));
+    if (normal.dot(dir(o)) < 0) { p.setXYZ(i + 1, c.x, c.y, c.z); p.setXYZ(i + 2, b.x, b.y, b.z); }
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', p);
+  out.computeVertexNormals();
+  return out;
+};
+
+/**
+ * Closed solid through a list of rings. Each ring is an array of Vector3 forming a loop: the outside
+ * wall first, then the inside wall backwards. `shut` joins the loop's two halves for full tubes.
+ */
+export const shell = (outer, inner, open = false) => {
+  const pos = [], quad = (a, b, c, d) => { for (const v of [a, b, c, a, c, d]) pos.push(v.x, v.y, v.z); };
+  const n = outer.length - 1, m = outer[0].length, last = open ? m - 1 : m;
+  for (let i = 0; i < n; i++)
+    for (let j = 0; j < last; j++) {
+      const k = (j + 1) % m;
+      quad(outer[i][j], outer[i][k], outer[i + 1][k], outer[i + 1][j]);
+      quad(inner[i][k], inner[i][j], inner[i + 1][j], inner[i + 1][k]);
+    }
+  for (const [e, flip] of [[0, true], [n, false]])
+    for (let j = 0; j < last; j++) {
+      const k = (j + 1) % m, q = [outer[e][j], outer[e][k], inner[e][k], inner[e][j]];
+      quad(...(flip ? q.reverse() : q));
+    }
+  if (open) for (let i = 0; i < n; i++) {
+    quad(inner[i][0], outer[i][0], outer[i + 1][0], inner[i + 1][0]);
+    quad(outer[i][m - 1], inner[i][m - 1], inner[i + 1][m - 1], outer[i + 1][m - 1]);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  return smooth(outward(g), 0.5);
+};
+
+/** Points along bezier legs [p0, p1, p2, p3] and straight legs [p0, p1]. */
+export const route = (legs, per = 18) => {
+  const pts = [];
+  legs.forEach((leg, k) => {
+    const v = leg.map((p) => new THREE.Vector3(...p));
+    const c = v.length === 4 ? new THREE.CubicBezierCurve3(...v) : new THREE.LineCurve3(...v);
+    const n = v.length === 4 ? per : 4;
+    for (let i = k ? 1 : 0; i <= n; i++) pts.push(c.getPoint(i / n));
+  });
+  return pts;
+};
+
+/** Hollow pipe along points. section(u, angle) -> [radius along normal, offset along side]. */
+export const pipe = (pts, { r, wall = 1.5, side = [0, 0, 1], seg = 40, spread = () => 0 }) => {
+  const radius = typeof r === 'function' ? r : () => r;
+  const b = new THREE.Vector3(...side), n = new THREE.Vector3(), t = new THREE.Vector3();
+  const outer = [], inner = [];
+  pts.forEach((p, i) => {
+    t.copy(pts[Math.min(i + 1, pts.length - 1)]).sub(pts[Math.max(i - 1, 0)]).normalize();
+    n.crossVectors(b, t).normalize(); b.crossVectors(t, n).normalize();
+    const u = i / (pts.length - 1);
+    const ring = (q) => Array.from({ length: seg }, (_, j) => {
+      const a = ((j + 0.5) / seg) * TAU, s = Math.sin(a);
+      return p.clone().addScaledVector(n, q * Math.cos(a)).addScaledVector(b, q * s + Math.sign(s) * spread(u));
+    });
+    outer.push(ring(radius(u))); inner.push(ring(radius(u) - wall));
+  });
+  return shell(outer, inner);
+};
+
+/** Thin closed blade: mid(s, t) -> [r, z, theta]; swept along s, hub to tip along t. */
+export const blade = (mid, thick, turn, n = 22, m = 6) => {
+  const face = (k) => (i, j) => {
+    const [r, z, th] = mid(i, j), a = th + turn + (k * thick * (1 - 0.35 * j)) / 2 / r;
+    return [r * Math.cos(a), r * Math.sin(a), z];
+  };
+  const A = face(1), B = face(-1);
+  const g = merge([
+    grid(n, m, A), grid(n, m, (i, j) => B(1 - i, j)),
+    grid(n, 1, (i, j) => (j ? A : B)(i, 0)), grid(n, 1, (i, j) => (j ? B : A)(i, 1)),
+    grid(1, m, (i, j) => (i ? A : B)(0, j)), grid(1, m, (i, j) => (i ? B : A)(1, j)),
+  ].map((q) => { q.computeVertexNormals(); return q; }));
+  return smooth(outward(g), 0.7);
+};

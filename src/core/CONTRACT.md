@@ -1,0 +1,81 @@
+# Core contract
+
+`src/core` holds dimensions and motion. It is plain JavaScript and must never import a renderer.
+Units: mm, degrees at the API edge, seconds, m/s, m/s². All functions are pure.
+
+## Frame
+Cylinder frame. Origin on the crank axis. +Y runs up the cylinder axis, Z is the crank axis,
++X is the exhaust (outboard) side, -X the intake (inboard) side.
+
+## Cycle
+`deg` is the crank angle in a 720° cycle; any real number is accepted and wraps.
+0 = top dead centre at the start of the power stroke. Power 0-180, exhaust 180-360, intake 360-540,
+compression 540-720. The crank pin is at (r sin deg, r cos deg).
+
+## spec.js
+`SPEC` (frozen) contains: bore, displacementCc (whole engine), cylinders, stroke, rodLength, deckHeight,
+compressionRatio, pinToCrown, intake/exhaust `{ headDia, lift, opens, closes, tilt, x, z }`.
+stroke is derived from bore, displacement and cylinder count.
+
+## kinematics.js
+- `wrap(deg)` -> [0,720)
+- `strokeName(deg)` -> 'power' | 'exhaust' | 'intake' | 'compression'
+- `pinHeight(deg)` -> piston-pin height above the crank axis, mm
+- `crownHeight(deg)` -> pinHeight + pinToCrown (flat crown reference)
+- `rodAngle(deg)` -> degrees, signed; rotating the rod's +Y axis by this angle about +Z (right-handed)
+  aligns it from crank pin to piston pin
+- `pistonVelocity(deg, rpm)` -> m/s, positive upward
+- `pistonAcceleration(deg, rpm)` -> m/s², positive upward
+- `meanPistonSpeed(rpm)` -> m/s
+- `valveLift('intake'|'exhaust', deg)` -> mm along the valve axis, 0 when closed, `lift` at the middle of
+  the open period, smooth and never negative
+- `sweptVolume(deg)` -> cc above the flat crown reference relative to top dead centre
+- `cylinderVolume(deg)` -> cc, clearance volume plus sweptVolume; max/min equals compressionRatio
+- `fuelEnergyFlow(rpm)` -> MJ/h, FIA limit: 0.27 N + 165 below 10500 rpm, 3000 from there up
+- `fuelEnergyPerCycle(rpm)` -> kJ per cylinder per four-stroke cycle at that limit
+
+## clearance.js
+- `valvePistonGap('intake'|'exhaust', deg)` -> smallest vertical gap in mm between valve head and the real
+  piston crown, pockets included
+- `minimumGap()` -> `{ gap, deg, valve }` over the whole cycle
+
+## cam.js
+- `followerPose(kind, deg)` -> `{ angle, lift }`, finger-follower angle in degrees and the lift it produces
+- `camProfile(kind)` -> array of [u, v] points of one closed lobe in the cam's own frame
+- `camGap(kind, deg)` -> smallest signed distance in mm between lobe and follower pad; ~0 means touching,
+  negative means overlap. It must stay within ±0.05 mm at every angle.
+
+# Whole engine
+
+## Frames
+Engine frame: origin on the crank axis under the middle row, +Z to the front of the car, +Y up, +X to the
+right bank (the viewer's right when looking at the engine from the front). The crank turns clockwise seen
+from the front, so a pin at the top moves towards +X.
+Bank frame: the cylinder frame above, with origin on the crank axis. +Y along the bank's cylinders, +x
+outboard (exhaust side) in BOTH banks, so the left bank is a mirror image. Banks lean 45° each side.
+
+## v6.js
+- `V6` `{ bankAngle, boreSpacing, rodOffset, throws }`. Both rods of a row share one crank pin and sit
+  `rodOffset` in front of or behind its centre. `throws[row]` is the pin angle at crank angle 0, clockwise
+  from +Y seen from the front.
+- `CYLINDERS` six `{ id, bank, row, firesAt, z }`. 1-3 right bank, 4-6 left, row 0 at the front.
+  `firesAt` is the crank angle (0..720) of the cylinder's firing top dead centre; there the shared pin must
+  lie on that bank's axis.
+- `FIRING_ORDER` ids in firing order. A 90° V6 on three pins fires at alternating 90° and 150° gaps.
+- `cycleAngle(id, crankDeg)` -> angle for the kinematics functions
+- `bankTilt(bank)` -> +45 right, -45 left (clockwise from +Y)
+- `crankPin(row, crankDeg)` -> [x, y, z] in the engine frame
+- `toEngine(bank, [x, y, z])` -> engine frame
+- `TURBO` `{ axis:[x,y], compressorDia, compressorLength, turbineDia, turbineLength, gap, compressorRear,
+  maxRpm }`; FIA C5.3: shaft within 25 mm of the centre plane, 100-110, 30-35, 90-100, 35-40, gap <= 175,
+  150000 rpm. `turboRpm(rpm)` never exceeds maxRpm.
+- `GEAR_MODULE` and `GEARS` `{ id, teeth, x, y, turn, phase, meshes }` in the engine frame. Pitch diameter is
+  teeth * module. `meshes` names the gear that drives it (null for 'crank'). `turn` is the signed speed ratio
+  to the crank, + for clockwise like the crank. A gear is drawn at angle `phase - turn * crankDeg` degrees,
+  counter-clockwise positive, with tooth centres at that angle + k*360/teeth. Meshing gears touch at their
+  pitch circles, turn opposite ways, and on the line of centres a tooth of one faces a gap of the other at
+  every crank angle. No two gears that do not mesh may overlap (outside radius = pitch radius + module).
+  Cam gears are '<bank>-intake' and '<bank>-exhaust', turn at half crank speed, and sit on the camshaft
+  axes. In the bank frame the exhaust cam turns counter-clockwise and the intake cam clockwise.
+- In the left bank's mirrored frame the crank turns the other way: the pin is at (-r sin a, r cos a) and the rod
+  angle is -rodAngle(a), with a = cycleAngle. Heights, valves and cams need no change.

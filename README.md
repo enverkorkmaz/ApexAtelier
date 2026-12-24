@@ -1,0 +1,92 @@
+# Apex Atelier
+
+**A 2026 Formula 1 engine you can run, cut open and take apart.**
+
+![The whole V6 running, with the burn glowing through the metal](docs/engine.jpg)
+
+The whole V6 moves as it should: crankshaft, six cylinders, both heads, 24 valves, four camshafts and their gear train, turbocharger, exhaust headers, wastegates and plenum. It is the first step towards a whole car that you can explore down to its smallest part.
+
+## Look inside
+
+![A cut across the engine: two cylinders, pistons, a connecting rod, valves and cams](docs/section.jpg)
+
+Cut the engine across, along a bank or down the middle while it runs.
+
+![The engine taken apart](docs/parts.jpg)
+
+Pull it apart with one slider, or hide the housings and watch the moving parts.
+
+![The app with the exhaust headers selected and their card open](docs/app.jpg)
+
+Click any part for a card in English or Turkish. Every number says where it comes from.
+
+| Turbo and exhaust | One cylinder up close |
+|---|---|
+| ![Turbocharger, tailpipe and wastegates](docs/turbo.jpg) | ![One cylinder at the moment of ignition](docs/cylinder.jpg) |
+
+## Run it
+
+Needs Node.js. Double-click `Start.cmd`, or:
+
+    npm ci
+    npm run dev
+
+Open http://127.0.0.1:5328. Drag to rotate, scroll to zoom, click a part to read about it. Space pauses, the arrow keys turn the crank by two degrees, Escape closes the card. English and Turkish.
+
+## What is real
+
+Every number on a part card says where it comes from:
+
+- **FIA rule**: inside the limits of the 2026 Formula 1 Regulations, Section C, issue 17 (28 April 2026).
+- **Calculated**: follows from those limits, such as the 53.05 mm stroke.
+- **Representative**: our own plausible choice. Teams keep their real designs secret.
+
+The motion is exact for these dimensions. Cam lobes are computed from the path of the follower, and the piston crown is shaped so the closed chamber gives 16:1. The six cylinders fire 1-5-2-6-3-4 at gaps of 150° and 90°, as a 90° V6 with three crank pins must. Turbo speed is drawn at a fixed 12 times crank speed; the real one follows the exhaust gas. The flame starts at the plug, spreads, cools as the gas expands and leaves with the exhaust; its timing is representative and its look is a visual aid. Closed metal lets it shine through, and `?flame=0` hides it. This is not a combustion simulation.
+
+## Roadmap
+
+| | Stage | Status |
+|---|---|---|
+| 1 | One running cylinder with part cards | Done |
+| 2 | The whole V6: block, heads, camshafts, turbo, exhaust, sections | Done |
+| 2.5 | A more realistic look. WebGPU was tried and helped only a little; finer part detail comes next: cast surfaces, rounded edges, bolts, hoses and wiring | In progress |
+| 3 | The power unit: MGU-K, battery and cooling | Planned |
+| 4 | The whole car | Planned |
+| 5 | Workshop: change dimensions and see what happens | Planned |
+| 6 | A second vehicle | Planned |
+
+## Built to change renderer
+
+`src/core` holds dimensions, motion and part texts, and never imports a renderer. `src/view` draws them with Three.js. The GLB button saves the model in metres for Blender, Unity or Unreal. The file holds shapes, part names and base materials in the current pose, without the motion or the fine surface grain.
+
+## New view (trial)
+
+The **New view** button, or `?renderer=webgpu`, draws the same engine with WebGPU: contact shadows, reflections between parts and in the floor, and steadier edges. The standard view stays the default and opens by itself where WebGPU is missing. `?fx=base` turns the effects off; `?fx=ao,ssr,bloom` picks them.
+
+Frames per second at 1280x720, no cap, playing:
+
+| | GTX 1050 | Intel HD 630 |
+|---|---|---|
+| Standard, whole engine | 127 | 24 |
+| New view, whole engine | 75 | 21 |
+| Standard, cut across | 50 | 14 |
+| New view, cut across | 51 | 16 |
+
+The new view drops to 42 on the GTX 1050 in the middle cut seen from the turbo, and to 21-31 at 1920x1080.
+
+**Laptops with two graphics chips:** Chrome on Windows picked the slow Intel chip here. In Windows Settings, Display, Graphics, set Chrome to High performance and restart it. The tools below ask for the fast chip themselves.
+
+## Check it
+
+    npm test                  # motion, FIA limits, and gaps measured on the drawn surfaces
+    node tools/check.mjs      # drives the app in Chrome; needs npm run dev
+    node tools/gpu.mjs        # the same for the new view
+    node tools/speed.mjs "?model=v6"   # uncapped fps; PLAIN=1 uses the chip Chrome picks
+    node tools/docs.mjs       # retakes the pictures on this page
+    node tools/look.mjs hero "?deg=60&view=hero"   # saves shots/hero.png
+
+`?model=` is v6 or cylinder. `?deg=` freezes the crank. `?cut=` is across, bank or middle, with `?at=` in mm. `?view=` accepts hero, front, rear, side, top, turbo, header, gears and bank for the V6, and hero, front, crown, train, crank and chamber for the cylinder. `?explode=1`, `?part=rod`, `?housing=0` and `?clean=1` also work.
+
+An [Ancalimon AI Lab](https://github.com/enverkorkmaz/AncalimonAILab) project. Not affiliated with Formula 1, the FIA or any team.
+
+[Türkçe](README.tr.md)

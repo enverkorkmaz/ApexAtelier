@@ -1,0 +1,62 @@
+# Apex Atelier
+
+**Çalıştırıp kesebileceğin ve parçalarına ayırabileceğin bir 2026 Formula 1 motoru.**
+
+![Çalışan V6, yanma metalin içinden parlıyor](docs/engine.jpg)
+
+V6'nın tamamı olması gerektiği gibi hareket eder: krank mili, altı silindir, iki kafa, 24 supap, dört eksantrik mili ve dişli tahriki, turbo, egzoz manifoldları, wastegate valfleri ve hava haznesi. Bu, en küçük parçasına kadar incelenebilen bir arabaya giden ilk adım.
+
+## İçine bak
+
+![Motorun enine kesiti: iki silindir, pistonlar, biyel, supaplar ve kamlar](docs/section.jpg)
+
+Motoru çalışırken enine, bir silindir sırası boyunca ya da ortadan kes.
+
+![Parçalarına ayrılmış motor](docs/parts.jpg)
+
+Tek kaydırıcıyla parçala ya da gövdeyi gizleyip hareketli parçaları izle.
+
+![Egzoz manifoldları seçili, bilgi kartı açık](docs/app.jpg)
+
+Bir parçaya tıklayınca Türkçe veya İngilizce kartı açılır. Her sayının yanında kaynağı yazar.
+
+| Turbo ve egzoz | Yakından tek silindir |
+|---|---|
+| ![Turbo, egzoz borusu ve wastegate valfleri](docs/turbo.jpg) | ![Ateşleme anında tek silindir](docs/cylinder.jpg) |
+
+## Çalıştır
+
+Node.js gerekir. `Start.cmd` dosyasına çift tıkla ya da:
+
+    npm ci
+    npm run dev
+
+Sonra http://127.0.0.1:5328 adresini aç. Sürükleyince döner, tekerlekle yaklaşır, tıklayınca parçayı anlatır. Boşluk tuşu durdurur, ok tuşları krankı iki derece çevirir, Escape kartı kapatır.
+
+## Ne kadarı gerçek?
+
+- **FIA kuralı**: 2026 Formula 1 Kuralları, Bölüm C, sürüm 17 (28 Nisan 2026) sınırları içinde.
+- **Hesaplandı**: bu sınırlardan çıkar, örneğin 53,05 mm strok.
+- **Temsili**: bizim makul seçimimiz. Takımlar gerçek tasarımlarını gizli tutar.
+
+Hareket bu ölçüler için kesindir. Silindirler 90° V6'ya uygun olarak 1-5-2-6-3-4 sırasıyla, 150° ve 90° aralıklarla ateşlenir. Turbo devri, krank devrinin sabit 12 katı olarak gösterilir. Alevin zamanlaması temsili, görünüşü anlatım amaçlıdır; bu bir yanma simülasyonu değildir.
+
+## Yol haritası
+
+| | Aşama | Durum |
+|---|---|---|
+| 1 | Parça kartlarıyla çalışan tek silindir | Bitti |
+| 2 | Tam V6: blok, kafalar, eksantrikler, turbo, egzoz, kesitler | Bitti |
+| 2.5 | Daha gerçekçi görüntü. WebGPU denendi, az fark etti; sırada parça ayrıntısı var: döküm yüzeyler, yuvarlak kenarlar, cıvatalar, hortumlar ve kablolar | Sürüyor |
+| 3 | Güç ünitesi: MGU-K, batarya ve soğutma | Planlandı |
+| 4 | Arabanın tamamı | Planlandı |
+| 5 | Atölye: ölçüleri değiştir, sonucu gör | Planlandı |
+| 6 | İkinci araç | Planlandı |
+
+## Bilmekte fayda var
+
+- İki ekran kartlı dizüstünde Chrome yavaş olanı seçebilir. Windows Ayarlar, Ekran, Grafik bölümünde Chrome'u Yüksek performans yapıp yeniden başlat.
+- **Yeni görüntü (deneme)** düğmesi aynı motoru WebGPU ile çizer. Hız ölçümleri ve geliştirici komutları [İngilizce README](README.md) içinde.
+- GLB düğmesi modeli Blender, Unity veya Unreal için metre ölçüsünde kaydeder.
+
+Bir [Ancalimon AI Lab](https://github.com/enverkorkmaz/AncalimonAILab) projesi. Formula 1, FIA veya herhangi bir takımla bağlantısı yoktur.

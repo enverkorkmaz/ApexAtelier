@@ -1,0 +1,319 @@
+import * as THREE from 'three';
+import { buildStudio } from './studio.js';
+import { buildEngine } from './engine.js';
+import { buildV6 } from './v6.js';
+import { createSection } from './section.js';
+import { highlighted } from './materials.js';
+import { partsFor } from '../core/parts.js';
+import { CYLINDERS, FIRING_ORDER, cycleAngle, turboRpm } from '../core/v6.js';
+import * as K from '../core/kinematics.js';
+
+const query = new URLSearchParams(location.search);
+const $ = (id) => document.getElementById(id);
+const TEXT = {
+  subtitle: ['2026 Formula 1 engine', '2026 Formula 1 motoru'],
+  v6: ['Whole V6', 'Tam V6'], cylinder: ['One cylinder', 'Tek silindir'],
+  section: ['Section', 'Kesit'], cutNone: ['Off', 'Kapalı'], cutAcross: ['Across the engine', 'Enine'], cutBank: ['Along the right bank', 'Sağ sıra boyunca'], cutMiddle: ['Down the middle', 'Ortadan boyuna'],
+  firing: ['Cylinder', 'Silindir'], turbo: ['Turbo, shown at', 'Turbo, gösterilen'], flow: ['Fuel flow, FIA limit', 'Yakıt akışı, FIA sınırı'],
+  crankTurn: ['Crank angle', 'Krank açısı'], meanSpeed: ['Mean piston speed', 'Ortalama piston hızı'], peak: ['Peak piston acceleration', 'En yüksek piston ivmesi'],
+  look: ['New view (trial)', 'Yeni görüntü (deneme)'], noLook: ['New view: no WebGPU here', 'Yeni görüntü: WebGPU yok'],
+  export: ['Save 3D model (GLB)', '3B modeli kaydet (GLB)'],
+  rpm: ['Engine speed', 'Motor devri'], slow: ['Playback', 'Oynatma'], explode: ['Take apart', 'Parçala'],
+  housing: ['Show housings', 'Gövdeyi göster'], flame: ['Show combustion', 'Yanmayı göster'],
+  play: ['Play', 'Oynat'], pause: ['Pause', 'Durdur'], slower: ['slower', 'yavaş'],
+  intake: ['Intake', 'Emme'], compression: ['Compression', 'Sıkıştırma'], power: ['Power', 'Ateşleme'], exhaust: ['Exhaust', 'Egzoz'],
+  crank: ['Crank angle', 'Krank açısı'], speed: ['Piston speed', 'Piston hızı'], accel: ['Piston acceleration', 'Piston ivmesi'],
+  volume: ['Cylinder volume', 'Silindir hacmi'], inLift: ['Intake valve', 'Emme supabı'], exLift: ['Exhaust valve', 'Egzoz supabı'],
+  fuel: ['Fuel per cycle, FIA limit', 'Çevrim başına yakıt, FIA sınırı'],
+  fia: ['FIA rule', 'FIA kuralı'], calc: ['Calculated', 'Hesaplandı'], rep: ['Representative', 'Temsili'], chosen: ['Chosen here. FIA limit:', 'Bizim seçimimiz. FIA sınırı:'], close: ['Close', 'Kapat'],
+};
+let lang = (query.get('lang') ?? localStorage.getItem('lang') ?? navigator.language).startsWith('tr') ? 1 : 0;
+const t = (k) => TEXT[k][lang];
+const number = (s) => (lang ? s.replace(/(\d)\.(\d)/g, '$1,$2') : s);
+const fmt = (v, d = 0) => v.toLocaleString(lang ? 'tr-TR' : 'en-GB', { minimumFractionDigits: d, maximumFractionDigits: d });
+
+// ?renderer=webgpu is a trial of the newer renderer; ?fx= picks its effects (base, ao, ssr, bloom).
+// Without WebGPU the standard view opens instead.
+const wanted = query.get('renderer') === 'webgpu', able = await navigator.gpu?.requestAdapter().catch(() => null);
+const gpu = wanted && able ? await import('./gpu/studio.js') : null;
+const studio = await (gpu?.buildStudio ?? buildStudio)($('view'), { still: query.has('deg'), footer: query.has('clean') ? 0 : 150, fx: query.get('fx') ?? 'all' });
+const { scene, camera, controls, renderer } = studio;
+const MODEL = query.get('model') === 'cylinder' ? 'cylinder' : 'v6';
+const PARTS = partsFor(MODEL);
+const engine = MODEL === 'v6' ? buildV6() : buildEngine();
+const SCALE = MODEL === 'v6' ? 0.006 : 0.01; // mm to scene units
+engine.root.scale.setScalar(SCALE);
+if (MODEL === 'v6') engine.root.position.set(0, 0.1, 1.35); // centre the long engine over the turntable
+if (MODEL === 'v6') studio.floor.position.y = -0.34;
+const clip = gpu?.adopt(engine.root);
+if (clip) { scene.add(clip); clip.add(engine.root); } else scene.add(engine.root);
+engine.pose(0);
+scene.updateMatrixWorld(true);
+const section = MODEL === 'v6' ? createSection(engine.root, SCALE, gpu && { clip, toNode: gpu.toNode, stencil: gpu.toStencil }) : null;
+
+// ?deg= freezes the crank, ?explode=, ?part=, ?view= and ?clean=1 make repeatable pictures.
+const state = {
+  deg: Number(query.get('deg') ?? 400), playing: !query.has('deg'), rpm: Number(query.get('rpm') ?? 10500),
+  explode: Number(query.get('explode') ?? 0), selected: null,
+};
+const VIEWS = MODEL === 'v6' ? {
+  hero: [[6.6, 3.7, 8.3], [0.1, 0.98, 0]], front: [[0, 1.6, 12.4], [0, 1.05, 0]], cross: [[0.9, 2.1, 8.4], [0, 0.95, 0]], rear: [[-6.2, 3.4, -8.6], [0, 1.0, -0.3]],
+  turbo: [[3.4, 2.5, -5.4], [0, 1.15, -1.25]], header: [[5.4, 0.5, 1.8], [0.9, 0.7, 0.2]], top: [[0.01, 12, 3], [0, 1, 0]],
+  gears: [[1.6, 2.4, 6.4], [0, 0.95, 2.2]], side: [[11.5, 1.4, 0], [0, 1.0, 0]], bank: [[-7.2, 8.4, 3.4], [0.5, 0.45, 0.2]],
+} : {
+  hero: [[6.3, 3.5, 9.4], [0, 1.42, 0]], front: [[0, 1.6, 10], [0, 1.35, 0]],
+  crown: [[1.6, 3.1, 2.7], [0, 1.72, 0]], train: [[2.6, 4.1, 3.6], [0, 2.75, 0]], crank: [[2.6, 0.7, 3.4], [0, 0.35, 0]],
+  chamber: [[0.9, 1.75, 2.6], [0, 1.8, 0]],
+};
+const view = VIEWS[query.get('view')] ?? VIEWS.hero;
+function lookAt([from, to]) {
+  camera.position.set(...from);
+  controls.target.set(...to);
+  // Tall or narrow windows need more distance to keep the engine in frame.
+  if (camera.aspect < 1.5) camera.position.sub(controls.target).multiplyScalar(1.5 / camera.aspect).add(controls.target);
+  if (pulled) { const p = pulled; pulled = 0; pullBack(p); }
+}
+let pulled = 0;
+lookAt(view);
+if (query.has('clean')) document.body.classList.add('clean');
+
+const HOUSING = MODEL === 'v6' ? ['block', 'head', 'liner', 'seats', 'crankcase', 'camCovers', 'plenum', 'intakeRunners', 'airSprings'] : ['block', 'head', 'liner', 'seats'];
+const groupsOf = (id) => engine.parts.get(id).map((p) => p.group);
+const meshesOf = (id) => groupsOf(id).flatMap((g) => { const m = []; g.traverse((o) => o.isMesh && !o.userData.aid && m.push(o)); return m; });
+
+function select(id) {
+  if (state.selected) for (const m of meshesOf(state.selected)) m.material = m.userData.own;
+  state.selected = id;
+  if (id) for (const m of meshesOf(id)) { m.userData.own = m.material; m.material = gpu ? gpu.toNode(highlighted(m.userData.metal)) : highlighted(m.material); }
+  drawCard();
+  for (const b of $('list').children) b.setAttribute('aria-pressed', b.dataset.id === id);
+}
+function el(tag, text, props = {}) {
+  const e = Object.assign(document.createElement(tag), props);
+  if (text != null) e.textContent = text;
+  return e;
+}
+function drawCard() {
+  const card = $('card'), p = PARTS.find((x) => x.id === state.selected);
+  card.hidden = !p;
+  if (!p) return;
+  const close = el('button', '×', { className: 'close', onclick: () => select(null) });
+  close.setAttribute('aria-label', t('close'));
+  const table = el('table');
+  for (const f of p.facts) {
+    const row = table.insertRow(), a = row.insertCell(), b = row.insertCell();
+    a.textContent = f[lang];
+    const tag = el('small', f[4] ? `${t('chosen')} ${number(f[4])}` : t(f[3]));
+    if (f[4]) tag.dataset.limit = '';
+    tag.dataset.k = f[3];
+    a.append(tag);
+    b.textContent = Array.isArray(f[2]) ? f[2][lang] : number(f[2]);
+  }
+  card.replaceChildren(close, el('h2', p.name[lang]), el('p', p.text[lang]), table);
+}
+// Bottom strip: the four strokes for one cylinder, the firing order for the whole engine.
+function drawCycle() {
+  const cells = MODEL === 'v6'
+    ? FIRING_ORDER.map((id, i) => {
+      const from = CYLINDERS[id - 1].firesAt, next = FIRING_ORDER[i + 1];
+      return { key: String(id), text: `${t('firing')} ${id}`, size: (next ? CYLINDERS[next - 1].firesAt : 720 + CYLINDERS[FIRING_ORDER[0] - 1].firesAt) - from };
+    })
+    : ['intake', 'compression', 'power', 'exhaust'].map((k) => ({ key: k, text: t(k), size: 180 }));
+  $('cycle').style.gridTemplateColumns = cells.map((c) => `minmax(0,${c.size}fr)`).join(' ');
+  const cursor = el('i', null, { id: 'cursor' });
+  $('cycle').replaceChildren(...cells.map((c) => { const d = el('div', c.text, { className: 'stroke' }); d.dataset.s = c.key; return d; }), cursor);
+}
+const live = {};
+function drawText() {
+  document.documentElement.lang = lang ? 'tr' : 'en';
+  for (const e of document.querySelectorAll('[data-t]')) e.textContent = t(e.dataset.t);
+  drawCycle();
+  for (const b of $('model').children) b.setAttribute('aria-pressed', b.dataset.model === MODEL);
+  $('look').textContent = t(able ? 'look' : 'noLook');
+  $('lang').textContent = lang ? 'English' : 'Türkçe';
+  $('play').textContent = t(state.playing ? 'pause' : 'play');
+  $('list').replaceChildren(...PARTS.map((p) => {
+    const b = el('button', p.name[lang], { onclick: () => select(state.selected === p.id ? null : p.id) });
+    b.dataset.id = p.id;
+    b.setAttribute('aria-pressed', state.selected === p.id);
+    return b;
+  }));
+  $('live').replaceChildren(...(MODEL === 'v6' ? ['crankTurn', 'meanSpeed', 'peak', 'turbo', 'flow'] : ['crank', 'speed', 'accel', 'volume', 'inLift', 'exLift', 'fuel']).map((k) => {
+    const d = el('div');
+    live[k] = el('dd');
+    d.append(el('dt', t(k)), live[k]);
+    return d;
+  }));
+  drawCard();
+}
+
+// Playback runs from 0.1 to 1.5 cycles per second whatever the engine speed, so it is always slow motion.
+const cyclesPerSecond = () => 0.1 * 15 ** Number($('speed').value);
+function drawLive() {
+  const { deg, rpm } = state, a = K.wrap(deg);
+  let on, at;
+  if (MODEL === 'v6') {
+    live.crankTurn.textContent = `${fmt(a)}°`;
+    live.meanSpeed.textContent = `${fmt(K.meanPistonSpeed(rpm), 1)} m/s`;
+    live.peak.textContent = `${fmt(Math.abs(K.pistonAcceleration(0, rpm)) / 9.80665)} g`;
+    live.turbo.textContent = `${fmt(turboRpm(rpm))} ${lang ? 'dev/dk' : 'rpm'}`;
+    live.flow.textContent = `${fmt(K.fuelEnergyFlow(rpm))} MJ/${lang ? 'sa' : 'h'}`;
+    const first = CYLINDERS[FIRING_ORDER[0] - 1].firesAt;
+    on = String(FIRING_ORDER.reduce((best, id) => (cycleAngle(id, deg) < cycleAngle(best, deg) ? id : best)));
+    at = K.wrap(deg - first) / 720;
+  } else {
+    live.crank.textContent = `${fmt(a)}°`;
+    live.speed.textContent = `${fmt(Math.abs(K.pistonVelocity(deg, rpm)), 1)} m/s`;
+    live.accel.textContent = `${fmt(Math.abs(K.pistonAcceleration(deg, rpm)) / 9.80665)} g`;
+    live.volume.textContent = `${fmt(K.cylinderVolume(deg), 1)} cc`;
+    live.inLift.textContent = `${fmt(K.valveLift('intake', deg), 1)} mm`;
+    live.exLift.textContent = `${fmt(K.valveLift('exhaust', deg), 1)} mm`;
+    live.fuel.textContent = `${fmt(K.fuelEnergyPerCycle(rpm), 2)} kJ`;
+    on = K.strokeName(deg);
+    at = K.wrap(deg - 360) / 720;
+  }
+  $('rpmOut').textContent = `${fmt(rpm)} ${lang ? 'dev/dk' : 'rpm'}`;
+  $('speedOut').textContent = `${fmt(rpm / 120 / cyclesPerSecond())}× ${t('slower')}`;
+  for (const e of document.querySelectorAll('.stroke')) e.classList.toggle('on', e.dataset.s === on);
+  $('cursor').style.left = `${at * 100}%`;
+}
+
+$('look').disabled = !able;
+$('look').setAttribute('aria-pressed', !!gpu);
+$('look').onclick = () => { location.search = new URLSearchParams({ model: MODEL, ...(!gpu && { renderer: 'webgpu' }) }); };
+$('lang').onclick = () => { lang = 1 - lang; localStorage.setItem('lang', lang ? 'tr' : 'en'); drawText(); };
+const toggle = () => { state.playing = !state.playing; $('play').textContent = t(state.playing ? 'pause' : 'play'); };
+$('play').onclick = toggle;
+$('rpm').value = state.rpm;
+$('rpm').oninput = (e) => { state.rpm = Number(e.target.value); };
+$('explode').value = state.explode;
+$('explode').oninput = (e) => { state.explode = Number(e.target.value); };
+const housing = () => { for (const id of HOUSING) for (const g of groupsOf(id)) g.visible = $('housing').checked; };
+$('housing').checked = query.get('housing') !== '0';
+$('housing').onchange = housing;
+$('flame').checked = query.get('flame') !== '0';
+housing();
+for (const b of $('model').children) b.onclick = () => {
+  const q = new URLSearchParams({ model: b.dataset.model, ...(gpu && { renderer: 'webgpu' }) });
+  if (b.dataset.model !== MODEL) location.search = q;
+};
+
+// Section planes in the engine frame: normal towards the kept side, and how far the slider travels.
+const CUTS = {
+  across: { normal: [0, 0, -1], from: -600, to: 185, start: 92, view: 'cross' },
+  bank: { normal: [Math.SQRT1_2, -Math.SQRT1_2, 0], from: -110, to: 110, start: 0, view: 'bank' },
+  middle: { normal: [-1, 0, 0], from: -260, to: 260, start: 0, view: 'side' },
+};
+$('cut').hidden = !section;
+function cut() {
+  const c = CUTS[$('cutKind').value];
+  $('cutAt').hidden = !c;
+  if (!section) return;
+  if (!c) { section.set(null); return; }
+  const n = new THREE.Vector3(...c.normal), d = c.from + (c.to - c.from) * Number($('cutAt').value);
+  // d is measured towards the removed side.
+  const p = n.clone().multiplyScalar(-d * SCALE).add(engine.root.position);
+  section.set(n, -n.dot(p));
+}
+$('cutKind').onchange = () => {
+  const c = CUTS[$('cutKind').value];
+  if (c) {
+    $('cutAt').value = (c.start - c.from) / (c.to - c.from);
+    if (!query.has('view')) lookAt(VIEWS[c.view]);
+  }
+  cut();
+};
+$('cutAt').oninput = cut;
+if (section && CUTS[query.get('cut')]) {
+  $('cutKind').value = query.get('cut');
+  $('cutKind').onchange();
+  if (query.has('at')) { const c = CUTS[query.get('cut')]; $('cutAt').value = (Number(query.get('at')) - c.from) / (c.to - c.from); }
+}
+cut();
+
+addEventListener('keydown', (e) => {
+  if (e.code === 'Escape') select(null);
+  if (e.code === 'Space' && !e.target.closest('button,input,select')) { e.preventDefault(); toggle(); }
+  if (e.target.closest('input,select')) return;
+  if (e.code === 'ArrowRight') state.deg += 2;
+  if (e.code === 'ArrowLeft') state.deg -= 2;
+});
+
+/** Everything the core knows, as an ordinary glTF file in metres for Blender, Unity and others. */
+export async function exportGlb() {
+  const { GLTFExporter } = await import('three/addons/exporters/GLTFExporter.js');
+  const was = state.selected;
+  select(null);
+  engine.setExplode(0); engine.pose(state.deg);
+  // glTF knows the plain materials, not the WebGPU ones.
+  const swapped = [];
+  engine.root.traverse((o) => { if (o.userData.metal) { swapped.push([o, o.material, o.userData.metal]); o.material = o.userData.metal; delete o.userData.metal; } });
+  const copy = engine.root.clone(true);
+  for (const [o, material, metal] of swapped) { o.material = material; o.userData.metal = metal; }
+  const aids = [];
+  copy.traverse((o) => { if (o.userData.aid) aids.push(o); });
+  for (const o of aids) o.removeFromParent();
+  copy.traverse((o) => { if (o.isMesh) o.userData = {}; });
+  copy.position.set(0, 0, 0);
+  copy.scale.setScalar(0.001);
+  const out = await new GLTFExporter().parseAsync(copy, { binary: true, onlyVisible: false });
+  if (was) select(was);
+  return out;
+}
+$('export').onclick = async () => {
+  const url = URL.createObjectURL(new Blob([await exportGlb()], { type: 'model/gltf-binary' }));
+  el('a', null, { href: url, download: `apex-${MODEL}.glb` }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+};
+
+const ray = new THREE.Raycaster();
+let down = null;
+$('view').addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
+$('view').addEventListener('pointerup', (e) => {
+  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return;
+  ray.setFromCamera(new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2), camera);
+  const hit = ray.intersectObject(engine.root, true).find((h) => {
+    if (section?.active() && section.plane.distanceToPoint(h.point) < 0) return false;
+    for (let o = h.object; o; o = o.parent) if (!o.visible) return false;
+    return true;
+  });
+  let o = hit?.object;
+  while (o && !o.userData.part) o = o.parent;
+  select(o?.userData.part ?? null);
+});
+
+drawText();
+if (query.has('part')) select(query.get('part'));
+
+// Step back and up as the engine comes apart, keeping whatever angle the user chose.
+function pullBack(to) {
+  const far = MODEL === 'v6' ? 0.95 : 0.9, lift = MODEL === 'v6' ? 0.75 : 1;
+  const grow = (1 + far * to) / (1 + far * pulled), rise = (to - pulled) * lift;
+  camera.position.sub(controls.target).multiplyScalar(grow).add(controls.target);
+  camera.position.y += rise;
+  controls.target.y += rise;
+  pulled = to;
+}
+
+const clock = new THREE.Timer();
+let frames = 0, since = performance.now(), shown = state.explode;
+renderer.setAnimationLoop((now) => {
+  clock.update(now);
+  const dt = Math.min(clock.getDelta(), 0.1);
+  if (state.playing) state.deg = K.wrap(state.deg + dt * cyclesPerSecond() * 720);
+  shown += (state.explode - shown) * Math.min(1, dt * 7);
+  if (Math.abs(state.explode - shown) < 1e-4) shown = state.explode;
+  if (shown !== pulled) pullBack(shown);
+  engine.setExplode(shown);
+  // Closed metal hides the burn, so it shines through. Above three firings a second it softens instead of flickering.
+  const firings = state.playing ? cyclesPerSecond() * (MODEL === 'v6' ? 6 : 1) : 0;
+  engine.setFlame({ shown: $('flame').checked, gain: Math.min(1, 3 / Math.max(firings, 1e-3)), through: MODEL === 'v6' && $('housing').checked && !section.active() });
+  engine.pose(state.deg);
+  if (section) { engine.root.updateMatrixWorld(true); section.update(); }
+  drawLive();
+  controls.update();
+  studio.render();
+  if (++frames && now - since > 1000) { window.__apex.fps = (frames * 1000) / (now - since); frames = 0; since = now; }
+  window.__apex.ready = true;
+});
+window.__apex = { THREE, section, MODEL, engine, studio, state, exportGlb, core: K, ready: false, fps: 0 };
