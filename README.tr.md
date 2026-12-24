@@ -59,4 +59,4 @@ Hareket bu ölçüler için kesindir. Silindirler 90° V6'ya uygun olarak 1-5-2-
 - **Yeni görüntü (deneme)** düğmesi aynı motoru WebGPU ile çizer. Hız ölçümleri ve geliştirici komutları [İngilizce README](README.md) içinde.
 - GLB düğmesi modeli Blender, Unity veya Unreal için metre ölçüsünde kaydeder.
 
-Bir [Ancalimon AI Lab](https://github.com/enverkorkmaz/AncalimonAILab) projesi. Formula 1, FIA veya herhangi bir takımla bağlantısı yoktur.
+Bir [Ancalimon AI Lab](https://github.com/enverkorkmaz/AncalimonAILab) projesi, [MIT Lisansı](LICENSE) altında. Formula 1, FIA veya herhangi bir takımla bağlantısı yoktur.

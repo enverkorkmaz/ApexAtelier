@@ -87,6 +87,6 @@ The new view drops to 42 on the GTX 1050 in the middle cut seen from the turbo, 
 
 `?model=` is v6 or cylinder. `?deg=` freezes the crank. `?cut=` is across, bank or middle, with `?at=` in mm. `?view=` accepts hero, front, rear, side, top, turbo, header, gears and bank for the V6, and hero, front, crown, train, crank and chamber for the cylinder. `?explode=1`, `?part=rod`, `?housing=0` and `?clean=1` also work.
 
-An [Ancalimon AI Lab](https://github.com/enverkorkmaz/AncalimonAILab) project. Not affiliated with Formula 1, the FIA or any team.
+An [Ancalimon AI Lab](https://github.com/enverkorkmaz/AncalimonAILab) project, under the [MIT License](LICENSE). Not affiliated with Formula 1, the FIA or any team.
 
 [Türkçe](README.tr.md)
