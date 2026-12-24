@@ -86,7 +86,7 @@ export function buildStudio(canvas, { still = false, footer = 0 } = {}) {
     }` });
   const dome = new THREE.ShaderMaterial({ side: THREE.BackSide,
       vertexShader: 'varying vec3 p;void main(){p=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: 'varying vec3 p;void main(){float u=p.y*.5+.5;gl_FragColor=vec4(mix(vec3(.05,.048,.045),vec3(.26,.28,.31),u*u),1.);}' });
+      fragmentShader: 'varying vec3 p;void main(){float u=p.y*.5+.5;gl_FragColor=vec4(mix(vec3(.12,.116,.11),vec3(.26,.28,.31),u*u),1.);}' });
   const pm = new THREE.PMREMGenerator(renderer);
   const environment = pm.fromScene(softboxes(dome), 0.012, 0.1, 100, { size: 512 }).texture;
   pm.dispose();

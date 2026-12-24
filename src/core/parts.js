@@ -1,5 +1,5 @@
 // What each part is and where every number comes from. Renderer-free.
-// Source tags: fia = 2026 Section C issue 17 (28 Apr 2026), calc = derived, rep = representative choice.
+// Source tags: fia = 2026 Section C issue 21 (19 Oct 2026), calc = derived, rep = representative choice.
 // A chosen value that a rule bounds is `rep` with the FIA limit as a fifth item, never `fia`.
 import { SPEC } from './spec.js';
 import { clearanceVolume } from './kinematics.js';
@@ -82,8 +82,14 @@ const ALL = [
     text: ['Carry the crank\'s motion up to the camshafts at exactly half speed. Gears hold their timing where a chain would stretch.', 'Krankın hareketini tam yarı hızda eksantriklere taşır. Zincir uzar, dişli zamanlamayı korur.'],
     facts: [['Ratio, crank to cam', 'Oran, krank / eksantrik', '2:1', 'calc'], ['Teeth', 'Diş sayısı', '24 / 38 / 48', 'rep']] },
   { id: 'camCovers', only: ENGINE, name: ['Cam covers', 'Eksantrik kapakları'],
-    text: ['Keep the oil in around the camshafts. Hide the housings to see what moves underneath.', 'Eksantriklerin çevresindeki yağı içeride tutar. Altındaki hareketi görmek için gövdeyi gizle.'],
-    facts: [['Shape', 'Biçim', '', 'rep']] },
+    text: ['A thin skin that follows the camshafts and keeps the oil in. Hide the housings to see what moves underneath.', 'Eksantrikleri yakından saran ince kabuk; yağı içeride tutar. Altındaki hareketi görmek için gövdeyi gizle.'],
+    facts: [['Material: aluminium or iron alloy', 'Malzeme: alüminyum veya demir alaşımı', '', 'fia'], ['Shape', 'Biçim', '', 'rep']] },
+  { id: 'coilCovers', only: ENGINE, name: ['Coil covers', 'Bobin kapakları'],
+    text: ['Small carbon lids over the ignition coils, one for each spark plug. They keep dirt and heat off the electrics.', 'Ateşleme bobinlerinin üstündeki küçük karbon kapaklar, her bujiye bir tane. Elektriği kirden ve ısıdan korur.'],
+    facts: [['Count', 'Adet', '6', 'rep'], ['Material and shape', 'Malzeme ve biçim', '', 'rep']] },
+  { id: 'sideFrames', only: ENGINE, name: ['Side frames', 'Yan çerçeveler'],
+    text: ['Machined aluminium rails along each head. They stiffen the engine, which is itself part of the car\'s structure, and meet at a mount for the gearbox side.', 'Her kafa boyunca uzanan işlenmiş alüminyum kirişler. Araç gövdesinin bir parçası olan motoru sertleştirir ve vites kutusu tarafındaki bağlantıda birleşir.'],
+    facts: [['Material: aluminium alloy', 'Malzeme: alüminyum alaşımı', '', 'rep'], ['Shape and mounts', 'Biçim ve bağlantılar', '', 'rep']] },
   { id: 'intakeRunners', only: ENGINE, name: ['Intake runners', 'Emme boruları'],
     text: ['Lead air from the plenum into each cylinder\'s two ports.', 'Havayı hava haznesinden her silindirin iki kanalına taşır.'],
     facts: [['Length and shape', 'Boy ve biçim', '', 'rep']] },
@@ -91,8 +97,8 @@ const ALL = [
     text: ['A carbon box of pressurised air above the engine. The charge cooler that feeds it comes with the next stage.', 'Motorun üstündeki basınçlı hava haznesi, karbondan. Onu besleyen hava soğutucusu sonraki aşamada gelecek.'],
     facts: [['Pressure, at most', 'Basınç, en çok', '4.8 bar', 'fia'], ['Shape', 'Biçim', '', 'rep']] },
   { id: 'exhaustHeaders', only: ENGINE, name: ['Exhaust headers', 'Egzoz manifoldları'],
-    text: ['Three pipes per bank join into one and lead the hot gas to the turbine. The colours are heat tint.', 'Her sıradaki üç boru birleşip sıcak gazı türbine götürür. Renkler ısının bıraktığı izlerdir.'],
-    facts: [['Material: iron or nickel alloy', 'Malzeme: demir veya nikel alaşımı', '', 'fia'], ['Exits outside the V', 'Çıkışlar V\'nin dışında', '', 'fia'], ['Pipe routing', 'Boru yolu', '', 'rep']] },
+    text: ['Three pipes per bank join into one and lead the hot gas to the turbine. Dimpled metal foil around them keeps the heat in; the bare nickel alloy at the ends is dark grey.', 'Her sıradaki üç boru birleşip sıcak gazı türbine götürür. Çevrelerindeki kabartmalı metal folyo ısıyı içeride tutar; uçlarda açıkta kalan nikel alaşımı koyu gridir.'],
+    facts: [['Material: iron or nickel alloy', 'Malzeme: demir veya nikel alaşımı', '', 'fia'], ['Insulation: no ceramic or plastic composite', 'Yalıtım: seramik veya plastik kompozit yasak', '', 'fia'], ['Exits outside the V', 'Çıkışlar V\'nin dışında', '', 'fia'], ['Foil wrap', 'Folyo sargı', '', 'rep'], ['Pipe routing', 'Boru yolu', '', 'rep']] },
   { id: 'turbineWheel', only: ENGINE, name: ['Turbine wheel', 'Türbin çarkı'],
     text: ['Exhaust gas enters at the rim and leaves through the centre, spinning the shaft. Real turbo speed follows the gas; here it is shown at 12 times crank speed.', 'Egzoz gazı çevreden girip ortadan çıkar ve mili döndürür. Gerçek hız gaza bağlıdır; burada krankın 12 katı olarak gösterilir.'],
     facts: [['Diameter', 'Çap', `${TURBO.turbineDia} mm`, 'rep', '90–100 mm'], ['Axial length', 'Eksenel boy', `${TURBO.turbineLength} mm`, 'rep', '35–40 mm'], ['Speed, at most', 'Hız, en çok', ['150,000 rpm', '150.000 dev/dk'], 'fia'], ['Blades', 'Kanat', '11', 'rep']] },

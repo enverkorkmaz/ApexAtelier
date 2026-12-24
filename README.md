@@ -4,7 +4,7 @@
 
 ![The whole V6 running, with the burn glowing through the metal](docs/engine.jpg)
 
-The whole V6 moves as it should: crankshaft, six cylinders, both heads, 24 valves, four camshafts and their gear train, turbocharger, exhaust headers, wastegates and plenum. It is the first step towards a whole car that you can explore down to its smallest part.
+The whole V6 moves as it should: crankshaft, six cylinders, both heads, 24 valves, four camshafts and their gear train, turbocharger, foil-wrapped exhaust headers, wastegates and plenum. It is the first step towards a whole car that you can explore down to its smallest part.
 
 ## Look inside
 
@@ -37,7 +37,7 @@ Open http://127.0.0.1:5328. Drag to rotate, scroll to zoom, click a part to read
 
 Every number on a part card says where it comes from:
 
-- **FIA rule**: inside the limits of the 2026 Formula 1 Regulations, Section C, issue 17 (28 April 2026).
+- **FIA rule**: inside the limits of the 2026 Formula 1 Regulations, Section C, issue 21 (19 October 2026).
 - **Calculated**: follows from those limits, such as the 53.05 mm stroke.
 - **Representative**: our own plausible choice. Teams keep their real designs secret.
 
@@ -49,7 +49,7 @@ The motion is exact for these dimensions. Cam lobes are computed from the path o
 |---|---|---|
 | 1 | One running cylinder with part cards | Done |
 | 2 | The whole V6: block, heads, camshafts, turbo, exhaust, sections | Done |
-| 2.5 | A more realistic look. WebGPU was tried and helped only a little; finer part detail comes next: cast surfaces, rounded edges, bolts, hoses and wiring | In progress |
+| 2.5 | A more realistic look. WebGPU was tried and helped only a little. The sides now follow photos of real engines: machined side frames, slim cam covers, coil covers and foil-wrapped exhausts. Next: a round plenum and front cover, turbo placement, then hoses and wiring | In progress |
 | 3 | The power unit: MGU-K, battery and cooling | Planned |
 | 4 | The whole car | Planned |
 | 5 | Workshop: change dimensions and see what happens | Planned |
@@ -67,12 +67,12 @@ Frames per second at 1280x720, no cap, playing:
 
 | | GTX 1050 | Intel HD 630 |
 |---|---|---|
-| Standard, whole engine | 127 | 24 |
-| New view, whole engine | 75 | 21 |
-| Standard, cut across | 50 | 14 |
-| New view, cut across | 51 | 16 |
+| Standard, whole engine | 123 | 25 |
+| New view, whole engine | 81 | 17 |
+| Standard, cut across | 76 | 18 |
+| New view, cut across | 58 | 11 |
 
-The new view drops to 42 on the GTX 1050 in the middle cut seen from the turbo, and to 21-31 at 1920x1080.
+Measured with a cool chip. Once it reaches about 85 °C, the cut views fall to around 50.
 
 **Laptops with two graphics chips:** Chrome on Windows picked the slow Intel chip here. In Windows Settings, Display, Graphics, set Chrome to High performance and restart it. The tools below ask for the fast chip themselves.
 

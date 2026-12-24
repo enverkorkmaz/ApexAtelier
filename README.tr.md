@@ -4,7 +4,7 @@
 
 ![Çalışan V6, yanma metalin içinden parlıyor](docs/engine.jpg)
 
-V6'nın tamamı olması gerektiği gibi hareket eder: krank mili, altı silindir, iki kafa, 24 supap, dört eksantrik mili ve dişli tahriki, turbo, egzoz manifoldları, wastegate valfleri ve hava haznesi. Bu, en küçük parçasına kadar incelenebilen bir arabaya giden ilk adım.
+V6'nın tamamı olması gerektiği gibi hareket eder: krank mili, altı silindir, iki kafa, 24 supap, dört eksantrik mili ve dişli tahriki, turbo, folyo sarılı egzoz manifoldları, wastegate valfleri ve hava haznesi. Bu, en küçük parçasına kadar incelenebilen bir arabaya giden ilk adım.
 
 ## İçine bak
 
@@ -35,7 +35,7 @@ Sonra http://127.0.0.1:5328 adresini aç. Sürükleyince döner, tekerlekle yakl
 
 ## Ne kadarı gerçek?
 
-- **FIA kuralı**: 2026 Formula 1 Kuralları, Bölüm C, sürüm 17 (28 Nisan 2026) sınırları içinde.
+- **FIA kuralı**: 2026 Formula 1 Kuralları, Bölüm C, sürüm 21 (19 Ekim 2026) sınırları içinde.
 - **Hesaplandı**: bu sınırlardan çıkar, örneğin 53,05 mm strok.
 - **Temsili**: bizim makul seçimimiz. Takımlar gerçek tasarımlarını gizli tutar.
 
@@ -47,7 +47,7 @@ Hareket bu ölçüler için kesindir. Silindirler 90° V6'ya uygun olarak 1-5-2-
 |---|---|---|
 | 1 | Parça kartlarıyla çalışan tek silindir | Bitti |
 | 2 | Tam V6: blok, kafalar, eksantrikler, turbo, egzoz, kesitler | Bitti |
-| 2.5 | Daha gerçekçi görüntü. WebGPU denendi, az fark etti; sırada parça ayrıntısı var: döküm yüzeyler, yuvarlak kenarlar, cıvatalar, hortumlar ve kablolar | Sürüyor |
+| 2.5 | Daha gerçekçi görüntü. WebGPU denendi, az fark etti. Motorun yanları artık gerçek motor fotoğraflarına göre: işlenmiş yan çerçeveler, ince eksantrik kapakları, bobin kapakları ve folyo sarılı egzoz. Sırada yuvarlak hava haznesi ve ön kapak, turbonun yeri, sonra hortumlar ve kablolar var | Sürüyor |
 | 3 | Güç ünitesi: MGU-K, batarya ve soğutma | Planlandı |
 | 4 | Arabanın tamamı | Planlandı |
 | 5 | Atölye: ölçüleri değiştir, sonucu gör | Planlandı |

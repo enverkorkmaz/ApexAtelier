@@ -8,7 +8,7 @@ const stencil = (side, op) => new THREE.MeshBasicMaterial({
   stencilWrite: true, stencilFunc: THREE.AlwaysStencilFunc, stencilFail: op, stencilZFail: op, stencilZPass: op,
 });
 // Castings first: whatever sits inside them paints over their cut face.
-const BASE = new Set([M.cast, M.castIron, M.cover, M.carbon]);
+const BASE = new Set([M.cast, M.castIron, M.cover, M.carbon, M.foil]);
 
 /** gpu: { clip, toNode, stencil } when the WebGPU renderer clips through a ClippingGroup. */
 export function createSection(root, unit, gpu = null) {
@@ -17,7 +17,7 @@ export function createSection(root, unit, gpu = null) {
   const back = convert(stencil(THREE.BackSide, THREE.IncrementWrapStencilOp));
   const front = convert(stencil(THREE.FrontSide, THREE.DecrementWrapStencilOp));
   back.clippingPlanes = front.clippingPlanes = [plane];
-  const quad = new THREE.PlaneGeometry(2400, 2400);
+  const quad = new THREE.PlaneGeometry(2, 2);
   const holder = new THREE.Group();
   (gpu ? gpu.clip.parent : root.parent).add(holder); // the caps lie on the plane, so they stay outside the clipping
   const items = [], aids = [];
@@ -42,7 +42,7 @@ export function createSection(root, unit, gpu = null) {
     c.made = [a, b, cap];
   };
   let active = false;
-  const facingZ = new THREE.Vector3(0, 0, 1);
+  const facingZ = new THREE.Vector3(0, 0, 1), turn = new THREE.Quaternion();
 
   return {
     plane,
@@ -62,6 +62,7 @@ export function createSection(root, unit, gpu = null) {
     },
     /** Call after posing: only meshes the plane really crosses cost anything. */
     update() {
+      let layer = 0;
       for (const c of caps) {
         let on = false;
         if (active) {
@@ -73,6 +74,14 @@ export function createSection(root, unit, gpu = null) {
           }
         }
         if (on && !c.made) make(c);
+        // The cap only has to cover the part's own slice; full-screen caps are what makes a cut slow.
+        // Later caps lie a hair in front, so where solids overlap the last one painted wins.
+        if (on) {
+          const d = plane.distanceToPoint(c.sphere.center), cap = c.made[2];
+          plane.projectPoint(c.sphere.center, cap.position).sub(holder.position).divideScalar(unit).applyQuaternion(turn.copy(holder.quaternion).invert());
+          cap.position.z = -0.02 * ++layer;
+          cap.scale.setScalar((Math.sqrt(c.sphere.radius ** 2 - d * d) * 1.02) / unit);
+        }
         if (c.made && c.on !== on) for (const m of c.made) m.visible = on;
         c.on = on;
       }

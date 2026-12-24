@@ -77,7 +77,7 @@ let pulled = 0;
 lookAt(view);
 if (query.has('clean')) document.body.classList.add('clean');
 
-const HOUSING = MODEL === 'v6' ? ['block', 'head', 'liner', 'seats', 'crankcase', 'camCovers', 'plenum', 'intakeRunners', 'airSprings'] : ['block', 'head', 'liner', 'seats'];
+const HOUSING = MODEL === 'v6' ? ['block', 'head', 'liner', 'seats', 'crankcase', 'camCovers', 'coilCovers', 'sideFrames', 'plenum', 'intakeRunners', 'airSprings'] : ['block', 'head', 'liner', 'seats'];
 const groupsOf = (id) => engine.parts.get(id).map((p) => p.group);
 const meshesOf = (id) => groupsOf(id).flatMap((g) => { const m = []; g.traverse((o) => o.isMesh && !o.userData.aid && m.push(o)); return m; });
 

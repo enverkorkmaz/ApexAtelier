@@ -5,7 +5,7 @@ import { pinHeight, rodAngle, valveLift } from '../core/kinematics.js';
 import { TRAIN, camAngle, followerPose } from '../core/cam.js';
 import { V6, CYLINDERS, GEARS, GEAR_MODULE, TURBO, cycleAngle, toEngine } from '../core/v6.js';
 import { MATERIALS as M } from './materials.js';
-import { TAU, lathe, alongZ, barZ, slab, poly, circlePath, hex, grid, merge, smooth, outward, facing, shell, route, pipe, blade } from './shapes.js';
+import { TAU, lathe, alongZ, barZ, slab, poly, circlePath, hex, grid, merge, smooth, outward, facing, shell, sweep, route, pipe, blade } from './shapes.js';
 import { createRig, vec } from './rig.js';
 import { createFlames } from './flame.js';
 import * as P from './pieces.js';
@@ -22,7 +22,31 @@ const FLIP_Z = new THREE.Matrix4().makeRotationX(-Math.PI / 2); // shape XY to p
 /** Holes in a plan-view shape: shape y is engine -z. */
 const planHoles = (shape, r) => { for (const z of ROWS) shape.holes.push(circlePath(0, -z, r)); return shape; };
 const rect = (x0, y0, x1, y1) => poly([[x0, y0], [x1, y0], [x1, y1], [x0, y1]]);
+const ccw = (p) => (THREE.ShapeUtils.area(p.map(([x, y]) => ({ x, y }))) < 0 ? p.slice().reverse() : p);
 const loopPath = (pts) => new THREE.Path(pts.map(([x, y]) => new THREE.Vector2(x, y)));
+
+const camCentre = (kind) => {
+  const v = SPEC[kind], k = sideOf(kind), t = v.tilt * RAD, h = TRAIN.cam[1];
+  return [v.x + k * h * Math.sin(t), roofHeight(v.x) + h * Math.cos(t)];
+};
+const BEARINGS = [-145, -50.5, 50.5, 145];
+const VALLEY = 321; // top of the cam cover between the two camshafts
+/** Cam-cover outline `d` mm outside its skin, from the exhaust-side foot over both camshafts to the intake side. */
+export const hood = (d) => {
+  const r = 31.8 + d, half = (kind) => {
+    const k = sideOf(kind), [cx, cy] = camCentre(kind), foot = [80 + d - k * cx, 266 - cy]; // mirrored so the wall is at +x
+    const a = Math.atan2(foot[1], foot[0]) + Math.acos(r / Math.hypot(...foot)), b = Math.PI - Math.asin((VALLEY + d - cy) / r);
+    const arc = Array.from({ length: 21 }, (_, i) => { const q = a + ((b - a) * i) / 20; return [k * (k * cx + r * Math.cos(q)), cy + r * Math.sin(q)]; });
+    return [[k * (80 + d), 236], [k * (80 + d), 266], ...arc];
+  };
+  return [...half('exhaust'), ...half('intake').reverse()];
+};
+const HEAD_PIPE = [98, 157]; // where a bank's three exhaust pipes become one, in the bank's cross-section
+/** Hand-fitted foil: slightly lumpy, with one folded seam along the pipe. */
+const foilSkin = (n) => (p, u, turn) => {
+  const wave = Math.sin(p.x * 0.11 + n) + Math.sin(p.y * 0.13 + 2 * n + p.z * 0.05) + Math.sin(p.z * 0.17 + turn * 12.6);
+  return 0.22 * wave + (Math.abs(turn - 0.34) < 0.012 ? 1.3 : 0);
+};
 
 /** One bank's head: one closed skin whose chambers and ports are real cavities. */
 function headGeometry() {
@@ -124,7 +148,6 @@ export function buildV6() {
     const u = [[99.7, 19], [88, -30], [74, -69], [-74, -69], [-88, -30], [-99.7, 19], [-91.9, 26.9], [-81, -26], [-68, -62], [68, -62], [81, -26], [91.9, 26.9]];
     const valley = [[19, 99.7], [26.9, 91.9], [0, 76], [-26.9, 91.9], [-19, 99.7], [0, 93]];
     const wall = [[91.9, 26.9], [81, -26], [68, -62], [-68, -62], [-81, -26], [-91.9, 26.9], [-26.9, 91.9], [0, 76], [26.9, 91.9]];
-    const ccw = (p) => (THREE.ShapeUtils.area(p.map(([x, y]) => ({ x, y }))) < 0 ? p.slice().reverse() : p);
     const cast = [slab(poly(ccw(u)), -161, 161), slab(poly(ccw(valley)), -161, 161)];
     const shells = [];
     for (const [a, b] of [[142, 161], [41.5, 59.5], [-59.5, -41.5], [-161, -142]]) {
@@ -207,7 +230,7 @@ export function buildV6() {
       for (const y of [106, 124, 142]) for (const k of [-1, 1]) cast.push(slab(rect(-1.6, -LEN + 4, 1.6, LEN - 4), y - 2, y + 2, 0.7).applyMatrix4(FLIP_Z).translate(k * (W + 1), 0, 0));
       for (const z of [-128, -50.5, 50.5, 128]) for (const k of [-1, 1]) cast.push(alongZ(lathe([[0, -7], [7, -7], [7, 7], [0, 7]], 32)).rotateX(Math.PI / 2).translate(k * W, 160, z));
       // Water inlet, outboard at the front.
-      cast.push(pipe(route([[[W - 2, 116, 122], [W + 22, 116, 122], [W + 26, 116, 126], [W + 26, 116, 156]]], 14), { r: 13, wall: 2.4, side: [0, 1, 0] }));
+      cast.push(pipe(route([[[W - 2, 116, 132], [W + 20, 116, 132], [W + 24, 116, 136], [W + 24, 116, 160]]], 14), { r: 12, wall: 2.4, side: [0, 1, 0] }));
       // End faces: ribs, core plugs and dowel bosses.
       const plugs = [], studs = [];
       for (const e of [-1, 1]) {
@@ -262,26 +285,82 @@ export function buildV6() {
       }
       add(g, boltsY(st, 3.6, 236, 243), M.bolt);
     }
-    // ---- cover
+    // ---- cam covers: a thin skin that follows the two rows of lobes
     {
       const g = part('camCovers', along(0, 470), B);
-      const half = [[15, 323], [20, 337.5], [66, 335], [81, 288], [81, 236]], inner = [[77.5, 236], [77.5, 286], [63.5, 331.5], [23, 333.5], [17, 319]];
-      const m = ([x, y]) => [-x, y];
-      const outline = [...half.slice().reverse().map(m), ...half];
-      const ringPts = [...outline, ...inner, ...inner.slice().reverse().map(m)];
-      const hood = poly(THREE.ShapeUtils.area(ringPts.map(([x, y]) => ({ x, y }))) < 0 ? ringPts.slice().reverse() : ringPts);
-      const end = poly(THREE.ShapeUtils.area(outline.map(([x, y]) => ({ x, y }))) < 0 ? outline.slice().reverse() : outline);
-      for (const kind of ['intake', 'exhaust']) {
-        const v = SPEC[kind], k = sideOf(kind), t = v.tilt * RAD, h = TRAIN.cam[1];
-        end.holes.push(circlePath(v.x + k * h * Math.sin(t), roofHeight(v.x) + h * Math.cos(t), 15.4));
+      const wrap = (z0, z1, d0, d1) => slab(poly(ccw([...hood(d1), ...hood(d0).reverse()])), z0, z1, 0);
+      const end = poly(ccw(hood(0)));
+      for (const kind of ['intake', 'exhaust']) end.holes.push(circlePath(...camCentre(kind), 15.4));
+      const list = [wrap(-LEN, LEN, -2.3, 0), slab(end, LEN - 3, LEN + 0.5, 0.6), slab(end, -LEN - 0.5, -LEN + 3, 0.6)];
+      // Raised straps over the camshaft bearings, bolted down in the valley and at the flange.
+      for (const z of BEARINGS) list.push(wrap(z - 6, z + 6, -0.4, 1.6));
+      // Milled ribs: one across at each cylinder, one along each flank.
+      for (const z of ROWS) list.push(wrap(z - 2.2, z + 2.2, -0.4, 1.5));
+      for (const k of [-1, 1]) for (const i of [2]) {
+        const [[ax, ay], [bx, by]] = [i, i + 1].map((q) => hood(1.5)[k > 0 ? q : hood(1.5).length - 1 - q]), a = Math.atan2(by - ay, bx - ax);
+        list.push(slab(rect(-2.2, -2, 2.2, 0), -LEN + 3, LEN - 3).rotateZ(a + (k > 0 ? Math.PI : 0)).translate((ax + bx) / 2, (ay + by) / 2, 0));
       }
-      const list = [slab(hood, -LEN, LEN, 0), slab(end, LEN - 3, LEN + 0.5, 0.6), slab(end, -LEN - 0.5, -LEN + 3, 0.6)];
-      for (const k of [-1, 1]) list.push(slab(rect(-6, -LEN, 6, LEN), 236, 240, 0.8).applyMatrix4(FLIP_Z).translate(k * 86, 0, 0));
-      for (let i = 0; i < 7; i++) for (const k of [-1, 1]) list.push(new THREE.BoxGeometry(38, 2.6, 3).translate(k * 43, 337, -132 + i * 44));
-      add(g, merge(list), M.cover);
-      const b = [];
-      for (const k of [-1, 1]) for (let i = 0; i < 8; i++) b.push([k * 87, -140 + i * 40]);
-      add(g, boltsY(b, 3.2, 240, 246), M.bolt);
+      for (const k of [-1, 1]) list.push(slab(rect(-3.5, -LEN, 3.5, LEN), 236, 240, 0.8).applyMatrix4(FLIP_Z).translate(k * 82, 0, 0));
+      const lugs = [], long = [], caps = [];
+      for (const k of [-1, 1]) for (let i = 0; i < 8; i++) lugs.push([k * 87, -140 + i * 40]);
+      for (const [x, z] of lugs) list.push(new THREE.CylinderGeometry(6.4, 6.4, 4, 28).translate(x, 238, z));
+      for (const z of [-50.5, 50.5]) for (const x of [-7, 10]) long.push([x, z]);
+      for (const kind of ['intake', 'exhaust']) caps.push(barZ(20, -LEN - 4.5, -LEN - 0.3, { chamfer: 1.2, seg: 64 }).translate(...camCentre(kind), 0));
+      add(g, merge([...list, ...caps]), M.cover);
+      add(g, merge([boltsY(lugs, 3.2, 240, 246), boltsY(long, 3, VALLEY + 1.6, VALLEY + 6)]), M.steel);
+    }
+    // ---- coil covers, one over each plug
+    {
+      const g = part('coilCovers', along(0, 610), B);
+      const box = (w, l, y0, y1, r, bevel) => {
+        const p = [];
+        for (const [cx, cy, a0] of [[w - r, l - r, 0], [r - w, l - r, 90], [r - w, r - l, 180], [w - r, r - l, 270]])
+          for (let i = 0; i <= 6; i++) { const a = (a0 + i * 15) * RAD; p.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); }
+        return slab(poly(p), y0, y1, bevel).applyMatrix4(FLIP_Z);
+      };
+      const lids = [], studs = [], plugs = [];
+      for (const z of ROWS) {
+        lids.push(box(14.6, 31, VALLEY + 0.4, VALLEY + 4, 5, 0.7).translate(1.4, 0, z), box(15.6, 22, VALLEY + 3, VALLEY + 21, 4, 2.4).translate(1.4, 0, z));
+        for (const k of [-1, 1]) studs.push([1.4, z + k * 26.5]);
+        plugs.push(new THREE.BoxGeometry(9, 8, 7).translate(1.4, VALLEY + 10, z - 25));
+      }
+      add(g, merge([...lids, ...plugs]), M.carbon, 'coilCovers');
+      add(g, boltsY(studs, 2.8, VALLEY + 4, VALLEY + 8), M.steel);
+    }
+    // ---- side frame: two machined rails that run to one mount behind the head
+    {
+      const g = part('sideFrames', along(210, 430), B);
+      const channel = (w, h, d) => [[-w, 1 - h], [1 - w, -h], [w - 1, -h], [w, 1 - h], [w, h - 1], [w - 1, h], [w - 2.6, h], [w - 3.6, h - d], [3.6 - w, h - d], [2.6 - w, h], [1 - w, h], [-w, h - 1]];
+      const UP = { top: [0.25, 1, 0], low: [1, 0.35, 0] }, APEX = [47, 305, -220], TOP = [[-57, 347, 146], [-34, 342.6, -160]], LOW = [[97.4, 259, 146], [88, 285, -160]];
+      const line = (p, q, n = 6) => Array.from({ length: n + 1 }, (_, i) => vec(...p).lerp(vec(...q), i / n));
+      const rail = ([p, q], up, w0, w1) => sweep([...line(p, q, 10), ...line(q, APEX, 5).slice(1)], (u) => channel(w0 + (w1 - w0) * u, 5.6, 3.2), up);
+      const solid = [rail(TOP, UP.top, 12, 9), rail(LOW, UP.low, 15, 9)];
+      // Arched ties over the cover at both ends.
+      const tie = (z0, z1, high, low) => {
+        const inner = hood(3).filter(([x, y]) => (x < 0 ? x > high[0] - 5 : y > 262));
+        const out = [[low[0] + 7, low[1] - 8], [low[0] + 7, low[1] + 10], [84, 306], [66, 334], [44, 346], [high[0] + 20, high[1] + 6], [high[0] - 7, high[1] + 6], [high[0] - 9, high[1] - 2], [high[0] - 7, Math.max(high[1] - 12, 334.5)]];
+        const s = poly(ccw([...out, ...inner.reverse()]));
+        return slab(s, z0, z1, 1.2);
+      };
+      solid.push(tie(139, 151, TOP[0], LOW[0]), tie(-148, -136, TOP[1], LOW[1]));
+      // Web behind the head with a window, and the mounts.
+      const boss = (p, r, z0, z1) => barZ(r, p[2] + z0, p[2] + z1, { hole: 5.2, chamfer: 1, seg: 48 }).translate(p[0], p[1], 0);
+      solid.push(boss(APEX, 20, -14, 12), boss(LOW[0], 15.5, -24, 6), boss(TOP[0], 12, -22, 6));
+      // Strut that closes a triangular window in front of the rear mount.
+      const [hi, lo] = [TOP[1], LOW[1]].map((p) => vec(...p).lerp(vec(...APEX), 0.42).toArray());
+      const flat = vec(...hi).sub(vec(...APEX)).cross(vec(...lo).sub(vec(...APEX))).normalize().toArray();
+      solid.push(sweep(line(...[0.06, 0.94].map((u) => vec(...hi).lerp(vec(...lo), u).toArray()), 4), () => channel(6, 3, 1.6), flat));
+      // Bosses in the channels, where the rails are bolted to the head.
+      const heads = [];
+      for (const [[p, q], up] of [[TOP, UP.top], [LOW, UP.low]]) for (const u of [0.2, 0.5, 0.8]) {
+        const c = vec(...p).lerp(vec(...q), u), turn = new THREE.Quaternion().setFromUnitVectors(vec(0, 1, 0), vec(...up).normalize());
+        const put = (geo) => geo.applyQuaternion(turn).translate(c.x, c.y, c.z);
+        solid.push(put(lathe([[0, 0], [8, 0], [8, 5], [7.2, 5.8], [0, 5.8]], 40)));
+        heads.push(put(merge([hex(3.8, 5.8, 10.4), new THREE.CylinderGeometry(5.2, 5.2, 1.2, 28).translate(0, 6.2, 0)])));
+      }
+      add(g, merge(solid), M.frame, 'sideFrames');
+      const bolt = (p, r, z0, z1) => new THREE.CylinderGeometry(r, r, z1 - z0, 6).rotateX(Math.PI / 2).translate(p[0], p[1], p[2] + (z0 + z1) / 2);
+      add(g, merge([bolt(APEX, 7.5, -20, -13), bolt(LOW[0], 7, 5, 11), bolt(TOP[0], 6.4, 5, 8), ...heads]), M.steel);
     }
 
     // ---- camshafts run the whole bank
@@ -344,34 +423,50 @@ export function buildV6() {
       }));
       add(g, merge(run), M.billet, 'runners');
     }
-    // ---- exhaust header of this bank
+    // ---- exhaust header of this bank: three pipes nested against the block, wrapped in foil
     {
       const g = part('exhaustHeaders', along(170, 60, -30), B);
-      const lanes = [[112, 154], [142, 196], [100, 214]], R = 18.5, C = [118, 186];
-      const zc = -232;
-      const tubes = [], welds = [], flanges = [];
-      const bead = (p, dir, r) => welds.push(new THREE.TorusGeometry(r, 1.25, 10, 48)
-        .applyQuaternion(new THREE.Quaternion().setFromUnitVectors(vec(0, 0, 1), vec(...dir).normalize())).translate(...p));
+      const R = 17.5, zc = -196, port = W + 14;
+      const lanes = [
+        { at: [89, 114], bend: [[122, EX_EXIT.y, 100], [89, 114, 104], [89, 114, 10]] },
+        { at: [98, 157], bend: [[124, EX_EXIT.y, 0], [98, 157, -6], [98, 157, -68]] },
+        { at: [107, EX_EXIT.y], bend: [[92, EX_EXIT.y, -101], [107, EX_EXIT.y, -114], [107, EX_EXIT.y, -138]] },
+      ];
+      const tubes = [], flanges = [], foil = [];
+      let lane;
       ROWS.forEach((z, i) => {
         const pts = [];
         for (let k = 0; k <= 48; k++) { const a = (k / 48) * TAU, q = 21; pts.push([q * Math.sin(a) + Math.sign(Math.sin(a) || 1) * 18, q * Math.cos(a)]); }
-        const fl = poly(THREE.ShapeUtils.area(pts.map(([x, y]) => ({ x, y }))) < 0 ? pts.slice().reverse() : pts);
+        const fl = poly(ccw(pts));
         for (const q of [-16, 16]) fl.holes.push(circlePath(q, 0, EX_EXIT.r));
         flanges.push(slab(fl, 0, 6, 0.8).rotateY(Math.PI / 2).translate(W + 0.2, EX_EXIT.y, z));
-        const [lx, ly] = lanes[i];
-        tubes.push(pipe(route([[[W + 5, EX_EXIT.y, z], [W + 24, EX_EXIT.y, z]]], 10), { r: (u) => 16 + (R - 16) * u, wall: 1.6, spread: (u) => 16 * (1 - u) ** 1.3 }));
-        const far = z - (i === 2 ? 44 : 62);
-        tubes.push(pipe(route([
-          [[W + 23, EX_EXIT.y, z], [W + 23 + (lx - W - 23) * 0.95, EX_EXIT.y, z], [lx, ly, z - 6], [lx, ly, far]],
-          [[lx, ly, far], [lx, ly, Math.min(far - 1, -164)]],
-          [[lx, ly, Math.min(far - 1, -164)], [lx, ly, -196], [C[0] + (lx - C[0]) * 0.34, C[1] + (ly - C[1]) * 0.34, zc + 24], [C[0] + (lx - C[0]) * 0.34, C[1] + (ly - C[1]) * 0.34, zc]],
-        ], 22), { r: R, wall: 1.5 }));
-        bead([W + 24, EX_EXIT.y, z], [1, 0, 0], R);
-        bead([lx, ly, far], [0, 0, 1], R);
+        const { at: [lx, ly], bend } = lanes[i], near = [HEAD_PIPE[0] + (lx - HEAD_PIPE[0]) * 0.2, HEAD_PIPE[1] + (ly - HEAD_PIPE[1]) * 0.2], far = bend[2][2];
+        const run = route([
+          [[W + 5, EX_EXIT.y, z], [port, EX_EXIT.y, z]],
+          [[port, EX_EXIT.y, z], ...bend],
+          ...(far > -138 ? [[[lx, ly, far], [lx, ly, -138]]] : []),
+          [[lx, ly, -138], [lx, ly, -164], [...near, zc + 28], [...near, zc]],
+        ], 18);
+        lane = run;
+        // Both port halves blend into one round pipe over the first 48 mm.
+        const gone = [0];
+        for (let k = 1; k < run.length; k++) gone.push(gone[k - 1] + run[k].distanceTo(run[k - 1]));
+        const neck = (d) => { const q = Math.min(1, d / 48); return 16 * (1 - q * q * (3 - 2 * q)); };
+        tubes.push(pipe(run, { r: (u) => R - 1.5 * neck(gone[Math.round(u * (run.length - 1))]) / 16, wall: 1.5, spread: (u) => neck(gone[Math.round(u * (run.length - 1))]) }));
+        const from = 4, wrapped = run.slice(from, -8);
+        foil.push(pipe(wrapped, { r: (u) => R + 1.6 + 2.6 * Math.min(1, u * 9), wall: 0.7, seg: 56, skin: foilSkin(i), spread: (u) => neck(gone[from + Math.round(u * (wrapped.length - 1))]) }));
       });
-      tubes.push(pipe(route([[[...C, zc + 16], [...C, zc - 24]]]), { r: (u) => 33 - 9 * u * u * (3 - 2 * u), wall: 1.8, side: [0, 1, 0] }));
-      bead([...C, zc + 16], [0, 0, 1], 32.6); bead([...C, zc - 24], [0, 0, 1], 24);
-      add(g, merge(tubes), M.inconel, 'headers'); add(g, merge(welds), M.weld); add(g, merge(flanges), M.steel);
+      tubes.push(pipe(route([[[...HEAD_PIPE, zc + 14], [...HEAD_PIPE, zc - 26]]]), { r: (u) => 27.4 - 3.4 * u * u * (3 - 2 * u), wall: 1.8, side: [0, 1, 0] }));
+      // One more layer of foil gathers the three pipes into a single body.
+      const reach = (z) => { const i = lane.findIndex((p) => p.z <= z); return i < 0 ? 0.2 * 44 : Math.hypot(lane[i].x - HEAD_PIPE[0], lane[i].y - HEAD_PIPE[1]); };
+      const gather = Array.from({ length: 19 }, (_, k) => vec(...HEAD_PIPE, -146 - (k / 18) * (-146 - zc + 19)));
+      foil.push(pipe(gather, {
+        r: (u) => 22.8 + 2.6 * Math.min(1, u * 7) + 1.8 * Math.sin(Math.PI * u) + 2.6 * u, wall: 0.8, seg: 72,
+        side: [9, 43, 0], spread: (u) => reach(-146 - u * (-146 - zc + 19)) * (1 - Math.max(0, (u - 0.7) / 0.3) ** 2), skin: foilSkin(5),
+      }));
+      const band = barZ(28, zc - 25, zc - 17, { hole: 23.8, chamfer: 1.4, seg: 64 }).translate(...HEAD_PIPE, 0);
+      add(g, merge(tubes), M.inconel, 'headers'); add(g, merge([...flanges, band]), M.steel);
+      add(g, merge(foil, ['position', 'normal', 'uv']), M.foil, 'foil');
       const nuts = [];
       for (const z of ROWS) for (const [dz, dy] of [[0, 24], [0, -24], [41, 0], [-41, 0]])
         nuts.push(new THREE.CylinderGeometry(4, 4, 6, 6).rotateZ(Math.PI / 2).translate(W + 8, EX_EXIT.y + dy * 0.62, z + dz * 0.84));
@@ -505,13 +600,14 @@ export function buildV6() {
     for (const bank of ['right', 'left']) {
       const k = bank === 'right' ? 1 : -1;
       const g = part('exhaustHeaders', vec(k * 110, -40, -150));
-      const [x, y, z] = toEngine(bank, [118, 186, -256 - k * V6.rodOffset]);
+      const [x, y, z] = toEngine(bank, [...HEAD_PIPE, -222 - k * V6.rodOffset]);
       const end = [TX + k * 83, TY - k * 19, cz];
       const legs = k > 0
         ? [[[x, y, z], [x, y, z - 120], [end[0], end[1] - 135, cz], end]]
         : [[[x, y, z], [x, y, z - 90], [x - 6, y + 40, cz + 6], [x + 14, TY + 10, cz]], [[x + 14, TY + 10, cz], [x + 26, TY + 88, cz], [end[0], TY + 112, cz], end]];
       const pts = route(legs, 40);
       add(g, pipe(pts, { r: 23.6, wall: 1.7, side: [0, 1, 0.01], seg: 48 }), M.inconel, `secondary:${bank}`);
+      add(g, pipe(pts.slice(1, -5).filter((_, i) => i % 2 === 0), { r: 25.4, wall: 0.7, side: [0, 1, 0.01], seg: 64, skin: foilSkin(7 + k) }), M.foil, `foil:${bank}`);
 
       // Wastegate on this bank: a poppet valve that lets gas bypass the turbine.
       const w = part('wastegates', vec(k * 150, 30, -260));

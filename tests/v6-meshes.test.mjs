@@ -2,11 +2,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { buildV6 } from '../src/view/v6.js';
+import { buildV6, hood } from '../src/view/v6.js';
 import { partsFor } from '../src/core/parts.js';
 import { SPEC } from '../src/core/spec.js';
 import { TRAIN } from '../src/core/cam.js';
-import { TURBO, GEARS, GEAR_MODULE, crankPin, CYLINDERS } from '../src/core/v6.js';
+import { TURBO, GEARS, GEAR_MODULE, crankPin, CYLINDERS, V6 } from '../src/core/v6.js';
 
 const engine = buildV6();
 const all = (name) => { const r = []; engine.root.traverse((o) => o.name === name && o.isMesh && r.push(o)); return r; };
@@ -139,6 +139,82 @@ test('large neighbours do not run into each other', () => {
         for (const q of space.get(key(x + i, y + j, z + k)) ?? []) near = Math.min(near, p.distanceTo(q));
     }
     if (near < 0.3) bad.push(`${a} / ${b}: ${near.toFixed(2)}`);
+  }
+  assert.deepEqual(bad, []);
+});
+
+/** Points at most `step` mm apart all over a mesh's triangles, so long flat faces count too. */
+const skin = (mesh, step) => {
+  const p = mesh.geometry.attributes.position, out = [], [a, b, c] = [0, 1, 2].map(() => new THREE.Vector3());
+  for (let i = 0; i < p.count; i += 3) {
+    [a, b, c].forEach((v, k) => v.fromBufferAttribute(p, i + k).applyMatrix4(mesh.matrixWorld));
+    const n = Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) / step);
+    for (let j = 0; j <= n; j++) for (let k = 0; k <= n - j; k++)
+      out.push(new THREE.Vector3().addScaledVector(a, j / n).addScaledVector(b, k / n).addScaledVector(c, (n - j - k) / n));
+  }
+  return out;
+};
+const bankFrame = (p) => { const s = Math.sign(p.x); return [(s * p.x - p.y) * Math.SQRT1_2, (s * p.x + p.y) * Math.SQRT1_2, p.z + s * V6.rodOffset]; };
+/** Signed distance to a closed outline, positive inside. */
+const inside = (loop, x, y) => {
+  let near = Infinity, odd = false;
+  for (let i = 0, j = loop.length - 1; i < loop.length; j = i++) {
+    const [ax, ay] = loop[j], [bx, by] = loop[i], dx = bx - ax, dy = by - ay;
+    const t = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
+    near = Math.min(near, Math.hypot(x - ax - t * dx, y - ay - t * dy));
+    if (ay > y !== by > y && x < ax + ((y - ay) * dx) / dy) odd = !odd;
+  }
+  return odd ? near : -near;
+};
+
+test('moving parts stay inside the slim cam covers, and the side frame stays outside them', () => {
+  const inner = hood(-2.3), outer = hood(1.6);
+  let gap = Infinity;
+  for (let deg = 0; deg < 720; deg += 15) {
+    pose(deg);
+    for (const m of [...all('lobes'), ...all('finger'), ...meshes('sparkPlug'), ...meshes('airSprings')]) for (const p of cloud(m, 3)) {
+      const [x, y, z] = bankFrame(p);
+      if (y > 240 && Math.abs(z) < 149) gap = Math.min(gap, inside(inner, x, y));
+    }
+  }
+  assert.ok(gap > 0.5, `moving parts to cover ${gap}`);
+  console.log(`smallest gap under the cam covers ${gap.toFixed(2)} mm`);
+  const [frame] = all('sideFrames');
+  for (const p of skin(frame, 5)) {
+    const [x, y, z] = bankFrame(p);
+    if (y > 237 && Math.abs(z) < 151) assert.ok(inside(outer, x, y) < 0.05, `side frame inside the cover at ${[x, y, z]}`);
+  }
+});
+
+test('the new outside parts keep clear of their neighbours, flat faces included', () => {
+  pose(0);
+  // Surfaces that touch or cross share a cell of this size.
+  const cell = 1.6, bad = [], [a, b, c] = [0, 1, 2].map(() => new THREE.Vector3()), tri = new THREE.Box3();
+  const box = (id) => meshes(id).reduce((r, m) => r.union(new THREE.Box3().setFromObject(m)), new THREE.Box3());
+  const cells = (id, zone) => {
+    const out = new Set(), at = (v) => Math.floor(v / cell) + 1000;
+    for (const m of meshes(id)) {
+      const p = m.geometry.attributes.position;
+      for (let i = 0; i < p.count; i += 3) {
+        [a, b, c].forEach((v, k) => v.fromBufferAttribute(p, i + k).applyMatrix4(m.matrixWorld));
+        if (!tri.setFromPoints([a, b, c]).intersectsBox(zone)) continue;
+        const n = Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) / cell);
+        for (let j = 0; j <= n; j++) for (let k = 0; k <= n - j; k++) {
+          const [q, r] = [j / n, k / n], w = 1 - q - r;
+          out.add((at(a.x * q + b.x * r + c.x * w) * 4096 + at(a.y * q + b.y * r + c.y * w)) * 4096 + at(a.z * q + b.z * r + c.z * w));
+        }
+      }
+    }
+    return out;
+  };
+  for (const [one, two] of [['sideFrames', 'coilCovers'], ['sideFrames', 'gearTrain'], ['sideFrames', 'camshafts'], ['sideFrames', 'plenum'], ['sideFrames', 'intakeRunners'], ['sideFrames', 'exhaustHeaders'],
+    ['sideFrames', 'compressorInlet'], ['exhaustHeaders', 'block'], ['exhaustHeaders', 'crankcase'], ['exhaustHeaders', 'camCovers'], ['exhaustHeaders', 'compressorHousing'], ['exhaustHeaders', 'bearingHousing']]) {
+    const zone = box(one).intersect(box(two));
+    if (zone.isEmpty()) continue;
+    const first = cells(one, zone);
+    let shared = 0;
+    for (const k of cells(two, zone)) if (first.has(k)) shared++;
+    if (shared) bad.push(`${one} / ${two}: ${shared}`);
   }
   assert.deepEqual(bad, []);
 });

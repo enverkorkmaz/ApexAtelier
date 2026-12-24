@@ -29,7 +29,7 @@ export async function buildStudio(canvas, { footer = 0, fx = 'all' } = {}) {
 
   const dome = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide });
   const up = positionGeometry.normalize().y.mul(0.5).add(0.5);
-  dome.colorNode = mix(vec3(0.05, 0.048, 0.045), vec3(0.26, 0.28, 0.31), up.mul(up));
+  dome.colorNode = mix(vec3(0.12, 0.116, 0.11), vec3(0.26, 0.28, 0.31), up.mul(up));
   const pm = new THREE.PMREMGenerator(renderer);
   const environment = pm.fromScene(softboxes(dome), 0.012, 0.1, 100, { size: 512 }).texture;
 

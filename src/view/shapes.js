@@ -18,10 +18,10 @@ export const smooth = (g, angle = 0.6) => {
   out.normalizeNormals();
   return out;
 };
-export const merge = (list) =>
+export const merge = (list, keep = ['position', 'normal']) =>
   mergeGeometries(list.map((g) => {
     const n = g.index ? g.toNonIndexed() : g;
-    for (const k of Object.keys(n.attributes)) if (!['position', 'normal'].includes(k)) n.deleteAttribute(k);
+    for (const k of Object.keys(n.attributes)) if (!keep.includes(k)) n.deleteAttribute(k);
     return n;
   }));
 
@@ -115,8 +115,9 @@ export const facing = (g, dir) => {
 /**
  * Closed solid through a list of rings. Each ring is an array of Vector3 forming a loop: the outside
  * wall first, then the inside wall backwards. `shut` joins the loop's two halves for full tubes.
+ * `uv(ring, corner)` keeps surface coordinates for finishes that follow the surface.
  */
-export const shell = (outer, inner, open = false) => {
+export const shell = (outer, inner, open = false, uv = null) => {
   const pos = [], quad = (a, b, c, d) => { for (const v of [a, b, c, a, c, d]) pos.push(v.x, v.y, v.z); };
   const n = outer.length - 1, m = outer[0].length, last = open ? m - 1 : m;
   for (let i = 0; i < n; i++)
@@ -136,6 +137,39 @@ export const shell = (outer, inner, open = false) => {
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  if (!uv) return smooth(outward(g), 0.5);
+  // Same quads again, this time collecting where each corner lies on the surface: mm along, mm around.
+  const st = [], at = (i, k) => uv(i, k), face = (...c) => { for (const q of [0, 1, 2, 0, 2, 3]) st.push(...at(...c[q])); };
+  for (let i = 0; i < n; i++) for (let j = 0; j < last; j++) {
+    face([i, j], [i, j + 1], [i + 1, j + 1], [i + 1, j]);
+    face([i, j + 1], [i, j], [i + 1, j], [i + 1, j + 1]);
+  }
+  while (st.length < (pos.length / 3) * 2) st.push(0, 0);
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(st, 2));
+  const out = toCreasedNormals(outward(g), 0.5);
+  out.normalizeNormals();
+  return out;
+};
+
+/** Solid bar along points. section(u) -> closed loop of [across, up] around each point. */
+export const sweep = (pts, section, up = [0, 1, 0]) => {
+  const U = new THREE.Vector3(...up), t = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), pos = [];
+  const rings = pts.map((p, i) => {
+    t.copy(pts[Math.min(i + 1, pts.length - 1)]).sub(pts[Math.max(i - 1, 0)]).normalize();
+    a.crossVectors(U, t).normalize(); b.crossVectors(t, a);
+    return section(i / (pts.length - 1)).map(([x, y]) => p.clone().addScaledVector(a, x).addScaledVector(b, y));
+  });
+  const m = rings[0].length, put = (...v) => { for (const q of v) pos.push(q.x, q.y, q.z); };
+  for (let i = 0; i + 1 < rings.length; i++) for (let j = 0; j < m; j++) {
+    const k = (j + 1) % m, [r, s] = [rings[i], rings[i + 1]];
+    put(r[j], r[k], s[k], r[j], s[k], s[j]);
+  }
+  for (const [e, flip] of [[0, true], [rings.length - 1, false]]) {
+    const loop = section(e ? 1 : 0).map(([x, y]) => new THREE.Vector2(x, y));
+    for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(loop, [])) put(...(flip ? [i, k, j] : [i, j, k]).map((q) => rings[e][q]));
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   return smooth(outward(g), 0.5);
 };
 
@@ -151,8 +185,11 @@ export const route = (legs, per = 18) => {
   return pts;
 };
 
-/** Hollow pipe along points. section(u, angle) -> [radius along normal, offset along side]. */
-export const pipe = (pts, { r, wall = 1.5, side = [0, 0, 1], seg = 40, spread = () => 0 }) => {
+/**
+ * Hollow pipe along points. `skin(point, u, turn)` adds to the radius and keeps surface coordinates in mm,
+ * for wrapped pipes; turn is 0.5 on the outside of the pipe's bend.
+ */
+export const pipe = (pts, { r, wall = 1.5, side = [0, 0, 1], seg = 40, spread = () => 0, skin = null }) => {
   const radius = typeof r === 'function' ? r : () => r;
   const b = new THREE.Vector3(...side), n = new THREE.Vector3(), t = new THREE.Vector3();
   const outer = [], inner = [];
@@ -161,12 +198,21 @@ export const pipe = (pts, { r, wall = 1.5, side = [0, 0, 1], seg = 40, spread = 
     n.crossVectors(b, t).normalize(); b.crossVectors(t, n).normalize();
     const u = i / (pts.length - 1);
     const ring = (q) => Array.from({ length: seg }, (_, j) => {
-      const a = ((j + 0.5) / seg) * TAU, s = Math.sin(a);
-      return p.clone().addScaledVector(n, q * Math.cos(a)).addScaledVector(b, q * s + Math.sign(s) * spread(u));
+      const a = ((j + 0.5) / seg) * TAU + (skin ? Math.PI : 0), s = Math.sin(a), k = q + (skin ? skin(p, u, j / seg) : 0);
+      return p.clone().addScaledVector(n, k * Math.cos(a)).addScaledVector(b, k * s + Math.sign(s) * spread(u));
     });
     outer.push(ring(radius(u))); inner.push(ring(radius(u) - wall));
   });
-  return shell(outer, inner);
+  if (!skin) return shell(outer, inner);
+  const along = [0];
+  for (let i = 1; i < pts.length; i++) along.push(along[i - 1] + pts[i].distanceTo(pts[i - 1]));
+  // Around the pipe, mm are counted from the outside of its bend, so the pattern only breaks at the back.
+  const around = outer.map((o) => {
+    const d = [0];
+    for (let j = 1; j <= seg; j++) d.push(d[j - 1] + o[j % seg].distanceTo(o[j - 1]));
+    return d.map((v) => v - d[seg / 2]);
+  });
+  return shell(outer, inner, false, (i, j) => [along[i], around[i][j]]);
 };
 
 /** Thin closed blade: mid(s, t) -> [r, z, theta]; swept along s, hub to tip along t. */
