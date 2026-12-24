@@ -34,12 +34,26 @@ export const toEngine = (bank, [x, y, z = 0]) => {
   return [s * (x * Math.cos(t) + y * Math.sin(t)), y * Math.cos(t) - x * Math.sin(t), z];
 };
 
+/**
+ * Where the engine is bolted into the car. FIA C5.4 gives the studs in car axes [XPU, Y, Z]: XPU runs back from
+ * the chassis face, Z up from the reference plane, and the crank lies at Z = 90. The gearbox face is 480 mm behind.
+ */
+const FACE = 200; // z of the chassis face in the engine frame; the block's own place between the faces is our choice
+export const fromCar = ([x, y, z]) => [y, z - 90, FACE - x];
+const studs = (list) => Object.freeze(list.map((p) => Object.freeze(fromCar(p))));
+export const MOUNTS = Object.freeze({
+  chassisFace: FACE, gearboxFace: FACE - 480, studDia: 12,
+  // right side; the left side mirrors it
+  front: studs([[0, 270, 25], [0, 360, 270], [0, 190, 440]]),
+  rear: studs([[480, 125, 25], [480, 265, 360]]),
+});
+
 export const TURBO = Object.freeze({
   axis: Object.freeze([0, 185]), // x, y; parallel to the crankshaft
   compressorDia: 105, compressorLength: 32,
   turbineDia: 95, turbineLength: 37,
-  gap: 120, // rear of the compressor exducer to front of the turbine inducer
-  compressorRear: -340, // z
+  gap: 100, // rear of the compressor exducer to front of the turbine inducer
+  compressorRear: -262, // z; close behind the block, so the turbine reaches into the gearbox end
   maxRpm: 150000,
   crankRatio: 12, // display only: real turbo speed follows the exhaust gas, not the crank
 });

@@ -129,6 +129,9 @@ export const MATERIALS = {
   foil: metal({ color: 0xd2d0ca, rough: 0.23, finish: 8, bump: 0.55, grime: 0.06 }),
   billet: metal({ color: 0xc4c7ca, rough: 0.2, finish: 0, bump: 0.008, grime: 0.05 }),
   wheelHot: metal({ color: 0x77777a, rough: 0.34, finish: 0, bump: 0.02, grime: 0.1 }),
+  hose: metal({ color: 0x3a3c40, rough: 0.6, metalness: 0.15, finish: 6, bump: 0, grime: 0.05 }),
+  rubber: metal({ color: 0x1c1d1f, rough: 0.62, metalness: 0, finish: 0, bump: 0.02, grime: 0.08 }),
+  fitting: metal({ color: 0x2456a6, rough: 0.27, finish: 0, bump: 0.008, grime: 0.05 }),
   steel: metal({ color: 0xa9adb1, rough: 0.26, finish: 2, bump: 0.02 }),
 };
 

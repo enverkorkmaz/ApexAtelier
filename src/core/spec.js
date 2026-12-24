@@ -23,6 +23,7 @@ export const SPEC = freeze({
   // x, z: valve-head centre on the chamber roof. opens/closes: cycle degrees.
   intake: { headDia: 32.6, lift: 12, opens: 345, closes: 590, tilt: 10, x: -15, z: 17.4 },
   exhaust: { headDia: 28, lift: 11, opens: 130, closes: 375, tilt: 10, x: 18, z: 16 },
+  injectorTilt: 74, // degrees between injector and cylinder axis; leaves room for the intake pipe above it
   valveStemDia: 5,
   valveLength: 100,
 });

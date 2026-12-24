@@ -144,12 +144,12 @@ export const plugPieces = memo(() => {
 });
 export const injectorPieces = memo(() => {
   const out = [], add = (g, m) => out.push([g, m]);
-  const place = new THREE.Matrix4().makeRotationZ(70 * RAD).setPosition(-37, 169.6, 0);
+  const place = new THREE.Matrix4().makeRotationZ(SPEC.injectorTilt * RAD).setPosition(-37, 169.6, 0);
   add(lathe([[0, 0], [2.6, 0], [3, 0.6], [3, 22], [5.5, 24], [5.5, 28], [0, 28]], 48), M.steel);
-  add(lathe([[0, 28], [8, 28], [8.6, 28.8], [8.6, 48], [8, 49], [7, 49], [7, 66], [0, 66]], 48), M.dlc);
-  add(hex(8.4, 52, 59), M.steel);
-  add(lathe([[0, 66], [4, 66], [4, 74], [5.4, 75], [5.4, 82], [0, 82]], 48), M.journal);
-  add(new THREE.BoxGeometry(11, 13, 9).translate(10, 40, 0), M.skirt);
+  add(lathe([[0, 28], [6.4, 28], [7, 28.8], [7, 48], [6.4, 49], [5.6, 49], [5.6, 66], [0, 66]], 48), M.dlc);
+  add(hex(7, 52, 59), M.steel);
+  add(lathe([[0, 66], [3.6, 66], [3.6, 74], [4.4, 75], [4.4, 82], [0, 82]], 48), M.journal);
+  add(new THREE.BoxGeometry(11, 13, 9).translate(-9, 40, 0), M.skirt);
 
   return bundle(out.map(([g, m]) => [g.applyMatrix4(place), m]));
 });

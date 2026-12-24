@@ -4,7 +4,7 @@
 
 ![Çalışan V6, yanma metalin içinden parlıyor](docs/engine.jpg)
 
-V6'nın tamamı olması gerektiği gibi hareket eder: krank mili, altı silindir, iki kafa, 24 supap, dört eksantrik mili ve dişli tahriki, turbo, folyo sarılı egzoz manifoldları, wastegate valfleri ve hava haznesi. Bu, en küçük parçasına kadar incelenebilen bir arabaya giden ilk adım.
+V6'nın tamamı olması gerektiği gibi hareket eder: krank mili, altı silindir, iki kafa, 24 supap, dört eksantrik mili ve dişli tahriki, turbo, folyo sarılı egzoz manifoldları, wastegate valfleri, hava haznesi, pompalar, yakıt hatları ve ana kablolar. Bu, en küçük parçasına kadar incelenebilen bir arabaya giden ilk adım.
 
 ## İçine bak
 
@@ -39,6 +39,8 @@ Sonra http://127.0.0.1:5328 adresini aç. Sürükleyince döner, tekerlekle yakl
 - **Hesaplandı**: bu sınırlardan çıkar, örneğin 53,05 mm strok.
 - **Temsili**: bizim makul seçimimiz. Takımlar gerçek tasarımlarını gizli tutar.
 
+Motor araca kuralların söylediği noktalardan bağlanır: şasiye altı, vites kutusuna dört saplama, iki yüz arası 480 mm. Turbonun yeri bizim seçimimizdir. Kurallar turboyu ayrıca bir hacmin içinde tutar, ama FIA bu hacmi yalnız takımlara ve motor üreticilerine açık CAD verisi olarak yayımlıyor; o dosyayı görmedik, bu yüzden turbo ona göre denetlenmedi. Pompaların yalnız dışı çizildi.
+
 Hareket bu ölçüler için kesindir. Silindirler 90° V6'ya uygun olarak 1-5-2-6-3-4 sırasıyla, 150° ve 90° aralıklarla ateşlenir. Turbo devri, krank devrinin sabit 12 katı olarak gösterilir. Alevin zamanlaması temsili, görünüşü anlatım amaçlıdır; bu bir yanma simülasyonu değildir.
 
 ## Yol haritası
@@ -47,7 +49,7 @@ Hareket bu ölçüler için kesindir. Silindirler 90° V6'ya uygun olarak 1-5-2-
 |---|---|---|
 | 1 | Parça kartlarıyla çalışan tek silindir | Bitti |
 | 2 | Tam V6: blok, kafalar, eksantrikler, turbo, egzoz, kesitler | Bitti |
-| 2.5 | Daha gerçekçi görüntü. WebGPU denendi, az fark etti. Motorun yanları artık gerçek motor fotoğraflarına göre: işlenmiş yan çerçeveler, ince eksantrik kapakları, bobin kapakları ve folyo sarılı egzoz. Sırada yuvarlak hava haznesi ve ön kapak, turbonun yeri, sonra hortumlar ve kablolar var | Sürüyor |
+| 2.5 | Daha gerçekçi görüntü. WebGPU denendi, az fark etti. Motorun dışı artık gerçek motor fotoğraflarına ve FIA bağlantı noktalarına göre: üçgen yan çerçeveler, ince eksantrik kapakları, tek demet halinde folyo sarılı egzoz, yuvarlak hava haznesi, ön kapak, motorun hemen arkasında turbo, pompalar, hortumlar ve ana kablolar. Sırada daha ince ayrıntılar ve içi de çizilmiş pompalar var | Sürüyor |
 | 3 | Güç ünitesi: MGU-K, batarya ve soğutma | Planlandı |
 | 4 | Arabanın tamamı | Planlandı |
 | 5 | Atölye: ölçüleri değiştir, sonucu gör | Planlandı |

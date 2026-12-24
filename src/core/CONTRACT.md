@@ -14,7 +14,7 @@ compression 540-720. The crank pin is at (r sin deg, r cos deg).
 
 ## spec.js
 `SPEC` (frozen) contains: bore, displacementCc (whole engine), cylinders, stroke, rodLength, deckHeight,
-compressionRatio, pinToCrown, intake/exhaust `{ headDia, lift, opens, closes, tilt, x, z }`.
+compressionRatio, pinToCrown, injectorTilt, intake/exhaust `{ headDia, lift, opens, closes, tilt, x, z }`.
 stroke is derived from bore, displacement and cylinder count.
 
 ## kinematics.js
@@ -69,6 +69,9 @@ outboard (exhaust side) in BOTH banks, so the left bank is a mirror image. Banks
 - `TURBO` `{ axis:[x,y], compressorDia, compressorLength, turbineDia, turbineLength, gap, compressorRear,
   maxRpm }`; FIA C5.3: shaft within 25 mm of the centre plane, 100-110, 30-35, 90-100, 35-40, gap <= 175,
   150000 rpm. `turboRpm(rpm)` never exceeds maxRpm.
+- `MOUNTS` `{ chassisFace, gearboxFace, studDia, front, rear }`: the FIA C5.4 studs in the engine frame, right side only.
+  `fromCar([XPU, Y, Z])` turns the rule's car axes into it: x = Y, y = Z - 90, z = chassisFace - XPU. The faces are
+  480 mm apart by rule. Where the block sits between them (`chassisFace`) is our choice.
 - `GEAR_MODULE` and `GEARS` `{ id, teeth, x, y, turn, phase, meshes }` in the engine frame. Pitch diameter is
   teeth * module. `meshes` names the gear that drives it (null for 'crank'). `turn` is the signed speed ratio
   to the crank, + for clockwise like the crank. A gear is drawn at angle `phase - turn * crankDeg` degrees,

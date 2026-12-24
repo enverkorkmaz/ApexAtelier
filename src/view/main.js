@@ -43,8 +43,8 @@ const PARTS = partsFor(MODEL);
 const engine = MODEL === 'v6' ? buildV6() : buildEngine();
 const SCALE = MODEL === 'v6' ? 0.006 : 0.01; // mm to scene units
 engine.root.scale.setScalar(SCALE);
-if (MODEL === 'v6') engine.root.position.set(0, 0.1, 1.35); // centre the long engine over the turntable
-if (MODEL === 'v6') studio.floor.position.y = -0.34;
+if (MODEL === 'v6') engine.root.position.set(0, 0.1, 0.95); // centre the long engine over the turntable
+if (MODEL === 'v6') studio.floor.position.y = -0.42;
 const clip = gpu?.adopt(engine.root);
 if (clip) { scene.add(clip); clip.add(engine.root); } else scene.add(engine.root);
 engine.pose(0);
@@ -57,7 +57,7 @@ const state = {
   explode: Number(query.get('explode') ?? 0), selected: null,
 };
 const VIEWS = MODEL === 'v6' ? {
-  hero: [[6.6, 3.7, 8.3], [0.1, 0.98, 0]], front: [[0, 1.6, 12.4], [0, 1.05, 0]], cross: [[0.9, 2.1, 8.4], [0, 0.95, 0]], rear: [[-6.2, 3.4, -8.6], [0, 1.0, -0.3]],
+  hero: [[6.1, 3.1, 7.5], [0.05, 0.92, 0.15]], front: [[0, 1.6, 11], [0, 0.95, 0]], cross: [[0.9, 2.1, 8.4], [0, 0.95, 0]], rear: [[-6.2, 3.4, -8.6], [0, 1.0, -0.3]],
   turbo: [[3.4, 2.5, -5.4], [0, 1.15, -1.25]], header: [[5.4, 0.5, 1.8], [0.9, 0.7, 0.2]], top: [[0.01, 12, 3], [0, 1, 0]],
   gears: [[1.6, 2.4, 6.4], [0, 0.95, 2.2]], side: [[11.5, 1.4, 0], [0, 1.0, 0]], bank: [[-7.2, 8.4, 3.4], [0.5, 0.45, 0.2]],
 } : {
@@ -77,7 +77,7 @@ let pulled = 0;
 lookAt(view);
 if (query.has('clean')) document.body.classList.add('clean');
 
-const HOUSING = MODEL === 'v6' ? ['block', 'head', 'liner', 'seats', 'crankcase', 'camCovers', 'coilCovers', 'sideFrames', 'plenum', 'intakeRunners', 'airSprings'] : ['block', 'head', 'liner', 'seats'];
+const HOUSING = MODEL === 'v6' ? ['block', 'head', 'liner', 'seats', 'crankcase', 'camCovers', 'coilCovers', 'sideFrames', 'mounts', 'frontCover', 'wiring', 'plenum', 'intakeRunners', 'airSprings'] : ['block', 'head', 'liner', 'seats'];
 const groupsOf = (id) => engine.parts.get(id).map((p) => p.group);
 const meshesOf = (id) => groupsOf(id).flatMap((g) => { const m = []; g.traverse((o) => o.isMesh && !o.userData.aid && m.push(o)); return m; });
 
@@ -200,7 +200,7 @@ for (const b of $('model').children) b.onclick = () => {
 
 // Section planes in the engine frame: normal towards the kept side, and how far the slider travels.
 const CUTS = {
-  across: { normal: [0, 0, -1], from: -600, to: 185, start: 92, view: 'cross' },
+  across: { normal: [0, 0, -1], from: -540, to: 195, start: 92, view: 'cross' },
   bank: { normal: [Math.SQRT1_2, -Math.SQRT1_2, 0], from: -110, to: 110, start: 0, view: 'bank' },
   middle: { normal: [-1, 0, 0], from: -260, to: 260, start: 0, view: 'side' },
 };

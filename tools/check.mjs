@@ -28,7 +28,11 @@ assert.ok(await page.isHidden('#cut'), 'section belongs to the V6');
 
 // Whole engine: sections, clicking through a cut, taking apart, switching models.
 await open('?model=v6&deg=60&lang=en');
-await page.mouse.click(400, 230);
+// Click the plenum wherever the camera shows it.
+await page.mouse.click(...await page.evaluate(() => {
+  const { engine, studio, THREE } = window.__apex, v = engine.root.localToWorld(new THREE.Vector3(0, 325, 60)).project(studio.camera);
+  return [((v.x + 1) / 2) * innerWidth, ((1 - v.y) / 2) * innerHeight];
+}));
 assert.match(await page.textContent('#card h2'), /Plenum/);
 await page.keyboard.press('Escape');
 for (const kind of ['across', 'bank', 'middle']) {

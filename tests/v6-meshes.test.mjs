@@ -208,7 +208,11 @@ test('the new outside parts keep clear of their neighbours, flat faces included'
     return out;
   };
   for (const [one, two] of [['sideFrames', 'coilCovers'], ['sideFrames', 'gearTrain'], ['sideFrames', 'camshafts'], ['sideFrames', 'plenum'], ['sideFrames', 'intakeRunners'], ['sideFrames', 'exhaustHeaders'],
-    ['sideFrames', 'compressorInlet'], ['exhaustHeaders', 'block'], ['exhaustHeaders', 'crankcase'], ['exhaustHeaders', 'camCovers'], ['exhaustHeaders', 'compressorHousing'], ['exhaustHeaders', 'bearingHousing']]) {
+    ['sideFrames', 'compressorInlet'], ['exhaustHeaders', 'block'], ['exhaustHeaders', 'crankcase'], ['exhaustHeaders', 'camCovers'], ['exhaustHeaders', 'compressorHousing'], ['exhaustHeaders', 'bearingHousing'],
+    ['intakeRunners', 'injector'], ['intakeRunners', 'fuelSystem'], ['intakeRunners', 'camCovers'], ['frontCover', 'gearTrain'], ['frontCover', 'crankshaft'], ['frontCover', 'mounts'], ['frontCover', 'plenum'],
+    ['mounts', 'waterPumps'], ['mounts', 'oilPumps'], ['mounts', 'exhaustHeaders'], ['mounts', 'block'], ['waterPumps', 'exhaustHeaders'], ['oilPumps', 'exhaustHeaders'], ['oilPumps', 'turbineHousing'], ['oilPumps', 'compressorHousing'],
+    ['plenum', 'compressorInlet'], ['plenum', 'compressorHousing'], ['plenum', 'camCovers'], ['plenum', 'head'], ['plenum', 'exhaustHeaders'], ['wiring', 'plenum'], ['wiring', 'intakeRunners'], ['wiring', 'camCovers'], ['wiring', 'fuelSystem'],
+    ['compressorInlet', 'head'], ['compressorInlet', 'intakeRunners'], ['compressorHousing', 'head'], ['compressorHousing', 'sideFrames'], ['wastegates', 'mounts'], ['wastegates', 'compressorHousing']]) {
     const zone = box(one).intersect(box(two));
     if (zone.isEmpty()) continue;
     const first = cells(one, zone);
@@ -217,6 +221,22 @@ test('the new outside parts keep clear of their neighbours, flat faces included'
     if (shared) bad.push(`${one} / ${two}: ${shared}`);
   }
   assert.deepEqual(bad, []);
+});
+
+test('the drawn studs stand where FIA C5.4 puts them, and the frame reaches their faces', () => {
+  engine.setExplode(0); pose(0);
+  // The rule's own numbers: [XPU, Y, Z], XPU back from the chassis face, crank at Z = 90.
+  const rule = [[0, 270, 25], [0, 360, 270], [0, 190, 440], [480, 125, 25], [480, 265, 360]];
+  const studs = cloud(all('studs')[0]), metal = [...cloud(all('brackets')[0]), ...all('sideFrames').flatMap((m) => cloud(m))];
+  const zs = metal.map((p) => p.z), front = zs.reduce((a, b) => Math.max(a, b)), rear = zs.reduce((a, b) => Math.min(a, b));
+  assert.ok(Math.abs(front - rear - 480) < 0.2, `between the faces ${front - rear}`);
+  for (const [x, y, z] of rule) for (const side of [-1, 1]) {
+    const at = (p) => Math.hypot(p.x - side * y, p.y - (z - 90)), face = front - x;
+    const stud = studs.filter((p) => at(p) < 6.2);
+    assert.ok(stud.some((p) => p.z > face + 5) && stud.some((p) => p.z < face - 5), `stud at ${[x, side * y, z]}`);
+    assert.ok(Math.abs(Math.max(...stud.map(at)) - 6) < 0.05, 'M12');
+    assert.ok(metal.some((p) => Math.abs(p.z - face) < 0.2 && at(p) < 25), `mount face at ${[x, side * y, z]}`);
+  }
 });
 
 test('every V6 part follows its own offset when taken apart', () => {

@@ -173,6 +173,44 @@ export const sweep = (pts, section, up = [0, 1, 0]) => {
   return smooth(outward(g), 0.5);
 };
 
+/** Closed hollow body: f(d) returns a surface (u, v) -> [x, y, z] lying `d` mm under the skin. */
+export const vessel = (f, wall, n = 48, m = 64) => {
+  const skin = (d) => outward(grid(n, m, f(d))), inner = skin(wall), p = inner.attributes.position;
+  for (let i = 0; i < p.count; i += 3) {
+    const [x, y, z] = [p.getX(i + 1), p.getY(i + 1), p.getZ(i + 1)];
+    p.setXYZ(i + 1, p.getX(i + 2), p.getY(i + 2), p.getZ(i + 2)); p.setXYZ(i + 2, x, y, z);
+  }
+  return smooth(merge([skin(0), inner], ['position']), 0.6);
+};
+
+/** Outlines of the region where f(x, y) < 0, by marching squares. Returns closed loops of [x, y], longest first. */
+export const contour = (f, [x0, y0, x1, y1], step = 3) => {
+  const nx = Math.ceil((x1 - x0) / step), ny = Math.ceil((y1 - y0) / step), next = new Map();
+  const v = Array.from({ length: nx + 1 }, (_, i) => Array.from({ length: ny + 1 }, (_, j) => f(x0 + i * step, y0 + j * step) || 1e-9));
+  for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
+    const c = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]], cuts = [];
+    for (let k = 0; k < 4; k++) {
+      const [a, b] = [c[k], c[(k + 1) % 4]], va = v[a[0]][a[1]], vb = v[b[0]][b[1]];
+      if (va < 0 === vb < 0) continue;
+      const t = va / (va - vb), low = a[0] + a[1] < b[0] + b[1] ? a : b;
+      cuts.push({ id: `${low},${k % 2}`, leave: va < 0, p: [x0 + (a[0] + (b[0] - a[0]) * t) * step, y0 + (a[1] + (b[1] - a[1]) * t) * step] });
+    }
+    // Keep the inside on the left of the walk.
+    for (let k = 0; k < cuts.length; k++) if (cuts[k].leave) { const to = cuts[(k + 1) % cuts.length]; next.set(cuts[k].id, { p: cuts[k].p, to: to.id }); }
+  }
+  const loops = [];
+  while (next.size) {
+    const loop = []; let id = next.keys().next().value;
+    while (next.has(id)) { const q = next.get(id); next.delete(id); loop.push(q.p); id = q.to; }
+    // Drop points that lie on a straight line.
+    loops.push(loop.filter((q, i) => {
+      const a = loop.at(i - 1), b = loop[(i + 1) % loop.length];
+      return Math.abs((q[0] - a[0]) * (b[1] - a[1]) - (q[1] - a[1]) * (b[0] - a[0])) > 0.02 * Math.hypot(b[0] - a[0], b[1] - a[1]);
+    }));
+  }
+  return loops.sort((a, b) => b.length - a.length);
+};
+
 /** Points along bezier legs [p0, p1, p2, p3] and straight legs [p0, p1]. */
 export const route = (legs, per = 18) => {
   const pts = [];
