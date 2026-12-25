@@ -13,6 +13,7 @@ button:hover{border-color:#ffffff55}
 #list button{display:block;width:100%;text-align:left;background:none;border:0;border-radius:4px;padding:5px 8px;color:var(--dim)}
 #list button:hover{color:var(--ink)}
 #list button[aria-pressed=true]{color:var(--ink);background:#ffffff14}
+#list h3{margin:10px 0 2px;padding:0 8px;font-size:12px;font-weight:600;color:var(--ink)}#list h3:first-child{margin-top:0}
 #card{position:fixed;right:24px;top:72px;width:300px;max-height:calc(100% - 260px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px}
 #card h2{margin:0 0 6px;font-size:17px;font-weight:600;padding-right:24px}
 #card p{margin:0 0 12px;color:#cfccc6}

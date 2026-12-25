@@ -6,10 +6,11 @@ import { clearanceVolume } from './kinematics.js';
 import { V6, TURBO, MOUNTS, FIRING_ORDER } from './v6.js';
 import { PUMP_RATIO, GEROTOR, FUEL_PUMP } from './pumps.js';
 import { ERS_LIMITS as E, MGUK, MOTOR_RATIO, motorRpm, FULL_POWER_RPM, FULL_POWER_SECONDS, CELL_COUNT, CELLS, PACK_VOLTS, PACK_AMPS } from './ers.js';
+import { CAR_PARTS } from './carParts.js';
 import { COOLING_LIMITS as C, cooler, tubeArea, faceArea } from './cooling.js';
 
 const n = (v, d = 1) => Number(v.toFixed(d));
-const CYL = ['cylinder'], ENGINE = ['v6', 'unit'], UNIT = ['unit'];
+const CYL = ['cylinder'], ENGINE = ['v6', 'unit', 'car'], UNIT = ['unit', 'car'];
 // `only` limits a card to one model; `v6` replaces fields when the whole engine is shown.
 const ALL = [
   { id: 'piston', name: ['Piston', 'Piston'],
@@ -228,6 +229,6 @@ const ALL = [
     facts: [['Tube wall', 'Tüp et kalınlığı', `${cooler('ers').wall} mm`, 'rep', `≥ ${C.tubeWall} mm`], ['Pumps', 'Pompa', '2', 'rep'], ['Which side serves which', 'Hangi yan neyi soğutur', '', 'rep'], ['Shape and place', 'Biçim ve yer', '', 'rep']] },
 ];
 
-/** Cards for a model: 'cylinder', 'v6' (engine alone) or 'unit' (engine with motor and battery). */
+/** Cards for a model: 'cylinder', 'v6' (engine alone), 'unit' (engine with motor and battery) or 'car' (all of it). */
 export const partsFor = (model) =>
-  ALL.filter((p) => !p.only || p.only.includes(model)).map(({ v6, only, ...p }) => (model === 'cylinder' ? p : { ...p, ...v6 }));
+  [...(model === 'car' ? CAR_PARTS : []), ...ALL].filter((p) => !p.only || p.only.includes(model)).map(({ v6, only, ...p }) => (model === 'cylinder' ? p : { ...p, ...v6 }));

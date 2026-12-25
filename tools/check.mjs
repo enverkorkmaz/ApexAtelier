@@ -47,7 +47,7 @@ await page.locator('#explode').fill('1');
 await page.waitForTimeout(1500);
 assert.ok(await page.evaluate(() => window.__apex.engine.parts.get('plenum')[0].group.position.y > 400));
 for (const b of await page.locator('#list button').all()) { await b.click(); assert.ok(!(await page.isHidden('#card'))); }
-await open('?deg=60&lang=en');
+await open('?model=unit&deg=60&lang=en');
 assert.equal(await page.evaluate(() => window.__apex.MODEL), 'unit');
 await page.mouse.click(...await page.evaluate(() => {
   const { engine, studio, THREE } = window.__apex, v = engine.root.localToWorld(new THREE.Vector3(60, 71, 690)).project(studio.camera);
@@ -64,6 +64,36 @@ await page.selectOption('#cutKind', 'none');
 for (const b of await page.locator('#list button').all()) { await b.click(); assert.ok(!(await page.isHidden('#card'))); }
 await page.click('#model button[data-model=cylinder]');
 await page.waitForFunction(() => window.__apex?.ready && window.__apex.MODEL === 'cylinder');
+
+// The whole car: the model that opens by itself, its own controls, sections, clicking the nose, taking apart.
+await open('?deg=60&lang=en');
+assert.equal(await page.evaluate(() => window.__apex.MODEL), 'car');
+await page.mouse.click(...await page.evaluate(() => {
+  const { engine, studio, THREE } = window.__apex, v = engine.root.localToWorld(new THREE.Vector3(60, 270, 2880)).project(studio.camera);
+  return [((v.x + 1) / 2) * innerWidth, ((1 - v.y) / 2) * innerHeight];
+}));
+assert.match(await page.textContent('#card h2'), /Nose/);
+await page.keyboard.press('Escape');
+const find = (name) => page.evaluate((n) => { let o; window.__apex.engine.root.traverse((q) => { if (q.name === n) o ??= q; }); o.updateWorldMatrix(true, false); return o.matrixWorld.toArray(); }, name);
+const moved = async (name, act) => { const a = await find(name); await act(); await page.waitForTimeout(1300); assert.notDeepEqual(await find(name), a, `${name} moves`); };
+await page.click('#play'); await page.waitForTimeout(200);
+await moved('tyre', () => page.locator('#steer').fill('1'));
+await moved('upright', () => page.locator('#travel').fill('1'));
+await moved('rearFlaps', () => page.check('#straight'));
+await moved('selector:1-3', () => page.selectOption('#gear', '1'));
+assert.match(await page.textContent('#live'), /km\/h/);
+await page.uncheck('#bodywork');
+assert.equal(await page.evaluate(() => window.__apex.engine.parts.get('nose')[0].group.visible), false);
+await page.check('#bodywork');
+for (const kind of ['through', 'middle', 'level']) {
+  await page.selectOption('#cutKind', kind); await page.waitForTimeout(600);
+  assert.ok(await page.evaluate(() => window.__apex.section.crossed()) > 15, `${kind} cuts through the car`);
+}
+await page.selectOption('#cutKind', 'none');
+await page.locator('#explode').fill('1'); await page.waitForTimeout(1500);
+assert.ok(await page.evaluate(() => window.__apex.engine.parts.get('engineCover')[0].group.position.y > 900));
+await page.locator('#explode').fill('0'); await page.waitForTimeout(1500);
+for (const b of await page.locator('#list button').all()) { await b.click(); assert.ok(!(await page.isHidden('#card'))); }
 
 // The burn must really show: closed, cut open, and in the single cylinder.
 for (const q of ['?model=v6&deg=60&lang=en&clean=1', '?model=v6&deg=60&lang=en&clean=1&cut=across', '?model=cylinder&deg=30&lang=en&clean=1']) {
@@ -83,8 +113,8 @@ for (const q of ['?model=v6&deg=60&lang=en&clean=1', '?model=v6&deg=60&lang=en&c
   assert.ok(changed > 800, `flame visible in ${q}`);
 }
 
-for (const [model, low, high] of [['cylinder', 0.35, 0.45], ['v6', 0.42, 0.52], ['unit', 0.5, 0.57]]) {
-  await open(`?model=${model}&deg=60&lang=en${model === 'cylinder' ? '' : '&cut=across'}`);
+for (const [model, low, high] of [['cylinder', 0.35, 0.45], ['v6', 0.42, 0.52], ['unit', 0.45, 0.57], ['car', 0.9, 1.08]]) {
+  await open(`?model=${model}&deg=60&lang=en${model === 'cylinder' ? '' : '' + (model === 'car' ? '&cut=middle' : '&cut=across')}`);
   const glb = await page.evaluate(async () => {
     const buffer = await window.__apex.exportGlb();
     const { GLTFLoader } = await import('/node_modules/three/examples/jsm/loaders/GLTFLoader.js');
@@ -102,7 +132,7 @@ for (const [model, low, high] of [['cylinder', 0.35, 0.45], ['v6', 0.42, 0.52], 
 
 for (const [w, h] of [[1280, 720], [1920, 1080]]) {
   await page.setViewportSize({ width: w, height: h });
-  for (const q of ['?model=unit', '?model=unit&cut=across', '?model=unit&cut=middle', '?model=v6', '?model=v6&cut=bank', '?model=v6&view=turbo&cut=middle', '?model=v6&explode=1', '?model=cylinder']) {
+  for (const q of ['?model=car', '?model=car&cut=middle', '?model=car&body=0', '?model=unit', '?model=unit&cut=across', '?model=unit&cut=middle', '?model=v6', '?model=v6&cut=bank', '?model=v6&view=turbo&cut=middle', '?model=v6&explode=1', '?model=cylinder']) {
     await open(q);
     await page.waitForTimeout(5000);
     const r = await page.evaluate(() => ({ fps: Math.round(window.__apex.fps), calls: window.__apex.studio.renderer.info.render.calls }));

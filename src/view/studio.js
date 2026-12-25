@@ -49,7 +49,15 @@ export function fillStudio(renderer, canvas, { environment, paper }) {
   controls.maxDistance = 26;
   controls.maxPolarAngle = 1.62;
 
-  return { renderer, scene, camera, controls, floor, key };
+  /** More room for the whole car: a wider lamp further away, and a camera that may come close to a small part. */
+  const stage = () => {
+    key.position.set(5.5, 12, 6.5); key.target.position.set(0, 0.6, 0);
+    key.angle = 0.62; key.penumbra = 0.6; key.intensity = 460;
+    key.shadow.camera.far = 24; key.shadow.normalBias = 0.004;
+    camera.near = 0.05; controls.minDistance = 0.25;
+    camera.updateProjectionMatrix();
+  };
+  return { renderer, scene, camera, controls, floor, key, stage };
 }
 
 export function frameCamera({ renderer, camera }, footer) {

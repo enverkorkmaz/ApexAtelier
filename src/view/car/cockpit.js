@@ -1,0 +1,96 @@
+// Where the driver sits: seat, belts, steering wheel, pedals, headrest, and the fuel cell behind it.
+import * as THREE from 'three';
+import { CAR, LINKS, FUEL_CELL, STEER, place } from '../../core/car.js';
+import { RAD } from '../../core/spec.js';
+import { MATERIALS as M } from '../materials.js';
+import { merge, slab, poly, barZ, hex, aim } from '../shapes.js';
+import { curve, sheet, solid, bend, deck, other, range, mix, mirrored } from './surface.js';
+
+/** Middle of the steering wheel and how far its column leans back. */
+export const WHEEL = { at: [1012, 0, 566], lean: 22 };
+/** Seat: half sections from the middle outwards. along: X, Z of the middle line, half width, height of the sides. */
+const SEAT = [[1068, 206, 150, 40], [1130, 168, 168, 58], [1230, 128, 186, 92], [1330, 118, 196, 130], [1410, 150, 202, 160], [1480, 236, 206, 176], [1540, 336, 204, 170], [1592, 432, 196, 140], [1632, 512, 176, 90], [1648, 548, 160, 56]];
+
+export function* cockpitSteps({ part, add }) {
+  yield 'cockpit';
+  const vec = (X, Y, Z) => new THREE.Vector3(Y, Z, -X);
+  const seat = part('seat', vec(0, 0, 900));
+  // The sides rise at right angles to the middle line, so the shell wraps the driver from thigh to shoulder.
+  const line = curve(SEAT, 70), rows = line.map(([x, z, w, h], i) => {
+    const a = line[Math.max(0, i - 1)], b = line[Math.min(70, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; // towards the driver
+    return curve([[0, 0], [w * 0.4, 0], [w * 0.8, h * 0.06], [w, h * 0.3], [w * 1.02, h * 0.7], [w * 0.99, h]], 26).map(([y, u]) => [x + n[0] * u, y, z + n[1] * u]);
+  });
+  add(seat, sheet(mirrored(rows), 5, { from: [1200, 0, 700] }).clone(), M.carbon, 'seat');
+  const pads = rows.slice(6, 62).map((r) => r.slice(0, 13)), lift = (d) => pads.map((r) => r.map(([x, y, z]) => [x - d * 0.6, y, z + d]));
+  add(seat, sheet(mirrored(lift(9)), 7, { from: [1200, 0, 900] }), M.fabric, 'seatPad');
+  // Six belts meet at one buckle.
+  const strap = (pts, w = 24) => { const c = curve(pts, 26); return solid(c.map(([x, y, z], i) => { const [a, b] = [c[Math.max(0, i - 1)], c[Math.min(26, i + 1)]], d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], t = new THREE.Vector3(...d).normalize(), s = new THREE.Vector3(0, 1, 0).addScaledVector(t, -t.y).normalize(), n = new THREE.Vector3().crossVectors(t, s); return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([p, q]) => [x + s.x * p * w + n.x * q * 1.2, y + s.y * p * w + n.y * q * 1.2, z + s.z * p * w + n.z * q * 1.2]); })); };
+  const buckle = [1352, 0, 236], half = [strap([[1650, 84, 640], [1600, 82, 560], [1500, 62, 392], [1400, 34, 272], [1362, 14, 242]]), strap([[1424, 176, 180], [1410, 150, 214], [1380, 80, 236], [1358, 20, 238]], 22), strap([[1250, 60, 142], [1290, 40, 184], [1330, 14, 222], [1346, 6, 232]], 16)];
+  add(seat, merge(half.flatMap((g) => [g, other(g)])), M.orange, 'belts');
+  add(seat, aim(hex(30, -5, 9).toNonIndexed(), place(buckle), [0, 0.8, 0.6]), M.billet, 'buckle');
+
+  // Steering wheel: a carbon plate with two grips, a screen, lights, buttons, dials and paddles behind it.
+  const st = part('steeringWheel', vec(0, 0, 620)), hub = new THREE.Group(), turn = new THREE.Group();
+  hub.position.set(...place(WHEEL.at)); st.add(hub); hub.add(turn);
+  // Drawn facing the driver: x across, y up, z towards the driver.
+  hub.rotation.set(-WHEEL.lean * RAD, Math.PI, 0, 'YXZ');
+  const face = new THREE.Shape();
+  const out = curve([[0, 62], [60, 64], [96, 62], [118, 50], [100, 34], [92, 0], [98, -32], [84, -62], [50, -70], [0, -70]], 60);
+  [...out, ...out.slice(1, -1).reverse().map(([x, y]) => [-x, y])].forEach(([x, y], i) => (i ? face.lineTo(x, y) : face.moveTo(x, y)));
+  face.closePath();
+  add(turn, slab(face, -14, 10, 3), M.carbon, 'wheelPlate');
+  const V = (x, y, z) => new THREE.Vector3(x, y, z), grip = tubeAt([V(100, 54, -4), V(126, 40, -2), V(133, 6, 0), V(130, -30, -2), V(110, -58, -6)], (u) => 15 + 3 * Math.sin(Math.PI * u) + 0.5 * Math.sin(u * 22));
+  add(turn, merge([grip, grip.clone().applyMatrix4(new THREE.Matrix4().makeRotationY(Math.PI)).translate(0, 0, -6)]), M.rubber, 'wheelGrips');
+  add(turn, slab(poly([[-52, 2], [52, 2], [52, 44], [-52, 44]]), 8, 13, 1.5), M.screen, 'wheelScreen');
+  add(turn, merge(range(14, (u) => new THREE.SphereGeometry(2.6, 12, 8).translate(-46 + 92 * u, 51, 11))), M.lamp, 'shiftLights');
+  const knob = (x, y, r, h) => barZ(r, 8, 8 + h, { seg: 32, chamfer: 1 }).translate(x, y, 0);
+  add(turn, merge([knob(-28, -26, 13, 12), knob(28, -26, 13, 12), knob(0, -44, 12, 12)]), M.billet, 'wheelDials');
+  const dots = [[-72, 40], [-76, 22], [-74, 4], [-70, -14], [72, 40], [76, 22], [74, 4], [70, -14], [-58, -40], [58, -40], [-34, -52], [34, -52]];
+  [M.orange, M.sign, M.fitting, M.board].forEach((m, k) => add(turn, merge(dots.filter((_, i) => i % 4 === k).map(([x, y]) => knob(x, y, 5.6, 6))), m, 'wheelButtons'));
+  add(turn, merge([1, -1].flatMap((k) => [slab(poly([[k * 40, 6], [k * 104, 14], [k * 112, 34], [k * 98, 42], [k * 40, 26]]), -34, -31, 0.6), slab(poly([[k * 44, -20], [k * 92, -34], [k * 96, -16], [k * 44, -4]]), -40, -37, 0.6)])), M.carbon, 'wheelPaddles');
+  add(turn, merge([barZ(26, -34, -14, { seg: 48 }), barZ(34, -52, -44, { seg: 48, hole: 16 }), barZ(17, -120, -30, { seg: 40 })]), M.titanium, 'quickRelease');
+  // Column to the steering rack, with a joint halfway.
+  const w = WHEEL.at, near = [w[0] - 110 * Math.cos(WHEEL.lean * RAD), 0, w[2] - 110 * Math.sin(WHEEL.lean * RAD)], rack = [LINKS.front.track.in[0] + 26, 0, LINKS.front.track.in[2] + 24], joint = [620, 0, 520];
+  const col = part('steering', vec(0, 0, 0));
+  add(col, merge([rod(near, joint, 12), rod(joint, rack, 11), new THREE.SphereGeometry(19, 24, 16).translate(...place(joint))]), M.steel, 'steeringColumn');
+
+  // Two pedals only: accelerator on one side, brake on the other. Gears change by hand.
+  const ped = part('pedals', vec(0, 0, 640));
+  for (const k of [1, -1]) {
+    const pad = curve([[0, 0], [10, 40], [6, 96], [-6, 150], [-16, 182]], 20);
+    add(ped, solid(pad.map(([x, z], i) => { const h = k > 0 ? 30 : 38, e = i < 2 || i > 18 ? 0.8 : 1; return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([p, q]) => [272 + x + q * 2.5, k * 74 + p * h * e, 268 + z]); })), M.carbon, 'pedal');
+    add(ped, merge([rod([262, k * 74, 292], [150, k * 74, 330], 9), rod([276, k * 74 - 34, 266], [276, k * 74 + 34, 266], 8), rod([264, k * 74, 380], [160, k * 74, 420], 7)]), M.titanium, 'pedalRod');
+  }
+  add(ped, merge([rod([150, 50, 330], [36, 50, 340], 17), rod([150, 98, 330], [36, 98, 340], 17), rod([92, 50, 346], [92, 50, 400], 13), rod([92, 98, 346], [92, 98, 400], 13)]), M.billet, 'masterCylinders');
+  add(ped, deck({ x: [140, 300], inner: () => -118, outer: () => 118, base: () => 250, top: (x) => 260 + (300 - x) * 0.1, n: 6, m: 4 }), M.carbon, 'pedalBase');
+
+  // Headrest: one removable piece around the back and both sides of the helmet.
+  const head = part('headrest', vec(0, 0, 760)), bow = curve([[1366, 214, 0], [1440, 216, 0], [1540, 214, 0], [1622, 206, 0], [1672, 160, 0], [1682, 84, 0], [1682, 0, 0]], 40);
+  add(head, merge([1, -1].map((k) => { const g = solid(bow.map(([x, y], i) => { const [a, b] = [bow[Math.max(0, i - 1)], bow[Math.min(40, i + 1)]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = [(b[1] - a[1]) / l, -(b[0] - a[0]) / l], z1 = 668 + 14 * Math.min(1, (x - 1366) / 160), z0 = 548 + 10 * Math.max(0, (x - 1600) / 80); return curve([[0, z0], [0, z0], [0, z0], [0, z1], [0, z1], [20, z1 + 3], [95, z1], [95, z1], [95, z0], [95, z0], [50, z0], [0, z0]], 28).slice(0, -1).map(([d, z]) => [x + n[0] * d, y + n[1] * d, z]); }), { free: true }); return k > 0 ? g : other(g); })), M.fabric, 'headrest');
+
+  // Fuel cell: a rubber bag in a carbon shell, slanted in front to follow the driver's back, with a bay for the oil tank.
+  const fuel = part('fuelCell', vec(0, 0, 1000)), H = FUEL_CELL.half, [a, b, c, d] = FUEL_CELL.side;
+  const loopAt = (t, s) => { const x0 = a[0] + (d[0] - a[0]) * t, x1 = b[0] + (c[0] - b[0]) * t, z = (q) => a[1] + (mix([d[1]], [c[1]], q)[0] - a[1]) * t; return [x0, x1, z, s]; };
+  const bay = (y) => FUEL_CELL.bay * Math.exp(-(((y - 32) / 172) ** 6)); // room in the back wall for the oil tank and the coolant tank beside it
+  const ringAt = (t, s) => { const [x0, x1, z] = loopAt(t, s), pts = [], h = H * s; for (const [y, x] of [[-1, 0], [-0.5, 0], [0, 0], [0.5, 0], [1, 0], [1, 0.5], [1, 1]]) pts.push([x0 + (x1 - x0) * x, y * h, z(x)]); for (const y of range(24, (u) => 1 - 2 * u)) pts.push([x1 - bay(y * H) * Math.min(1, s * 1.02), y * h, z(1)]); pts.push([(x0 + x1) / 2, -h, z(0.5)]); return smoothLoop(pts); };
+  const loops = [[0, 0.8], [0.012, 0.86], [0.04, 0.92], [0.1, 0.98], ...range(18, (t) => [0.17 + 0.68 * t, 1]), [0.9, 0.95], [0.95, 0.86], [0.985, 0.76], [1, 0.68]].map((q) => ringAt(...q));
+  add(fuel, solid(loops, { free: true }), M.rubber, 'fuelCell');
+  add(fuel, merge([barZ(62, 0, 14, { seg: 64 }).rotateX(-Math.PI / 2).translate(...place([1880, 90, 562])), ...range(9, (u) => barZ(4, 12, 19, { seg: 6 }).rotateX(-Math.PI / 2).translate(...place([1880 + 52 * Math.cos(u * 0.9 * 2 * Math.PI), 90 + 52 * Math.sin(u * 0.9 * 2 * Math.PI), 562]))), rod([1880, 90, 574], [1880, 90, 590], 16)]), M.billet, 'fuelHatch');
+  add(fuel, merge([rod([2052, 262, 250], [2078, 262, 250], 15), rod([2068, 262, 250], [2075, 262, 250], 19)]), M.fitting, 'fuelCoupling');
+  return { pose: ({ steer = 0 }) => { turn.rotation.z = (steer / STEER.wheels) * STEER.hand * RAD; } };
+}
+const rod = (a, b, r) => { const p = new THREE.Vector3(...place(a)), q = new THREE.Vector3(...place(b)), l = p.distanceTo(q); return aim(new THREE.CylinderGeometry(r, r, l, 28).translate(0, l / 2, 0), p.toArray(), q.sub(p).toArray()); };
+/** Round tube through points given in a part's own frame. */
+function tubeAt(pts, r) {
+  const back = (v) => [CAR.XPU + 200 - v.z, v.x, v.y + 90];
+  return bend(pts.map(back), r, { n: 40, seg: 24, flat: [0.8, 1.1] });
+}
+/** Points evenly along a closed line with its corners rounded by averaging. */
+function smoothLoop(pts, n = 120) {
+  const v = [...pts, pts[0]], len = [0];
+  for (let i = 1; i < v.length; i++) len.push(len[i - 1] + Math.hypot(v[i][0] - v[i - 1][0], v[i][1] - v[i - 1][1], v[i][2] - v[i - 1][2]));
+  const at = (s) => { let i = 1; while (i < len.length - 1 && len[i] < s) i++; const t = (s - len[i - 1]) / (len[i] - len[i - 1] || 1); return mix(v[i - 1], v[i], t); };
+  let p = range(n - 1, (_, i) => at((i / n) * len.at(-1)));
+  for (let k = 0; k < 5; k++) p = p.map((q, i) => { const a = p[(i + n - 1) % n], b = p[(i + 1) % n]; return q.map((c, j) => c * 0.5 + (a[j] + b[j]) * 0.25); });
+  return p;
+}

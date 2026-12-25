@@ -96,13 +96,13 @@ export function createFlames(root) {
   light.userData.aid = true;
   root.add(light);
   const list = [], at = new THREE.Vector3();
-  let on = true, gain = 1, through = false, clear = () => 1, best = 0;
+  let on = true, gain = 1, through = false, clear = () => 1, best = 0, size = 1;
   return {
     /**
      * shown: draw it. gain 0..1 calms fast playback. through: glow through closed metal, and
-     * clear(mesh) says how much of it nothing else hides, 0..1.
+     * clear(mesh) says how much of it nothing else hides, 0..1. size: how small the engine is drawn in the scene.
      */
-    set(v) { on = v.shown ?? on; gain = v.gain ?? gain; through = v.through ?? through; clear = v.clear ?? clear; },
+    set(v) { on = v.shown ?? on; gain = v.gain ?? gain; through = v.through ?? through; clear = v.clear ?? clear; if (v.size) { size = v.size; light.distance = 1.1 * size; } },
     begin() { best = 0; light.intensity = 0; },
     add(parent) {
       const mesh = new THREE.Mesh(shape, material.clone());
@@ -124,7 +124,7 @@ export function createFlames(root) {
         const power = c.burnt * c.heat;
         if (!through && power > best) {
           best = power;
-          light.intensity = 2.6 * power * gain;
+          light.intensity = 2.6 * power * gain * size * size;
           at.set(0, (u.crown.value + TOP) / 2, 0);
           for (let o = parent; o && o !== root; o = o.parent) { o.updateMatrix(); at.applyMatrix4(o.matrix); }
           light.position.copy(at);

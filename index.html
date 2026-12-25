@@ -13,10 +13,10 @@
   <div class="track"><b></b></div>
   <p><span></span><output></output></p>
 </div>
-<canvas id="view" aria-label="3D engine cylinder"></canvas>
+<canvas id="view" aria-label="3D model"></canvas>
 <header><h1>Apex Atelier</h1><p data-t="subtitle"></p></header>
 <nav id="tools">
-  <div id="model" role="group"><button data-model="unit" data-t="unit"></button><button data-model="v6" data-t="v6"></button><button data-model="cylinder" data-t="cylinder"></button></div><button id="look"></button><button id="lang"></button><button id="export" data-t="export"></button>
+  <div id="model" role="group"><button data-model="car" data-t="car"></button><button data-model="unit" data-t="unit"></button><button data-model="v6" data-t="v6"></button><button data-model="cylinder" data-t="cylinder"></button></div><button id="look"></button><button id="lang"></button><button id="export" data-t="export"></button>
 </nav>
 <aside id="list" aria-label="Parts"></aside>
 <section id="card" hidden aria-live="polite"></section>
@@ -27,7 +27,12 @@
     <label><span data-t="rpm"></span><input id="rpm" type="range" min="4000" max="12000" step="100" value="10500"><output id="rpmOut"></output></label>
     <label><span data-t="slow"></span><input id="speed" type="range" min="0" max="1" step="0.01" value="0.4"><output id="speedOut"></output></label>
     <label><span data-t="explode"></span><input id="explode" type="range" min="0" max="1" step="0.005" value="0"></label>
-    <label id="cut"><span data-t="section"></span><select id="cutKind"><option value="none" data-t="cutNone"></option><option value="across" data-t="cutAcross"></option><option value="bank" data-t="cutBank"></option><option value="middle" data-t="cutMiddle"></option></select><input id="cutAt" type="range" min="0" max="1" step="0.002" value="0.5"></label>
+    <label data-only="car"><span data-t="gear"></span><select id="gear"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></label>
+    <label data-only="car"><span data-t="steer"></span><input id="steer" type="range" min="-1" max="1" step="0.01" value="0"></label>
+    <label data-only="car"><span data-t="travel"></span><input id="travel" type="range" min="-1" max="1" step="0.01" value="0"></label>
+    <label id="cut"><span data-t="section"></span><select id="cutKind"><option value="none" data-t="cutNone"></option><option value="through" data-t="cutThrough" data-only="car"></option><option value="across" data-t="cutAcross" data-only="v6 unit"></option><option value="bank" data-t="cutBank" data-only="v6 unit"></option><option value="middle" data-t="cutMiddle"></option><option value="level" data-t="cutLevel" data-only="car"></option></select><input id="cutAt" type="range" min="0" max="1" step="0.002" value="0.5"></label>
+    <label class="check" data-only="car"><input id="bodywork" type="checkbox" checked><span data-t="bodywork"></span></label>
+    <label class="check" data-only="car"><input id="straight" type="checkbox"><span data-t="straight"></span></label>
     <label class="check"><input id="housing" type="checkbox" checked><span data-t="housing"></span></label>
     <label class="check"><input id="cooling" type="checkbox" checked><span data-t="cooling"></span></label>
     <label class="check"><input id="flame" type="checkbox" checked><span data-t="flame"></span></label>

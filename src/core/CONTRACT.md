@@ -114,3 +114,23 @@ outboard (exhaust side) in BOTH banks, so the left bank is a mirror image. Banks
 - `onCooler(id, side, [x, s, n])` -> engine frame; x outboard from the core's middle, s along the row, n towards the engine
 - `tubeArea(cooler)` mm², `faceArea(id)` m² for both sides
 - `OIL_TANK`, `TANK_SHAPE`, `OIL_TANK_LITRES`; `bow` and `narrowing` describe its rounded shape
+
+# Whole car
+
+## Frame
+Car coordinates `[X, Y, Z]` in mm: X runs back from the front axle, Y outboard from the middle, Z up from the reference
+plane, the flat bottom of the car. `place([X, Y, Z])` gives the engine frame `[Y, Z - 90, 2280 - X]`, in which everything
+is drawn. The road lies at `CAR.ground`.
+
+## car.js
+- `CAR` stations the rules measure from; `CAR_LIMITS` the FIA numbers quoted on cards; `TYRES`, `HUBS`, `CAMBER`.
+- `VOLUMES[name]([x, |y|, z])` -> how far a point lies outside an FIA reference volume, mm; zero or less is inside.
+  `beyond(name, point)` does the same for both sides of the car. Drawn bodywork must stay inside.
+- `GEAR_PAIRS`, `GEARBOX`, `PAIR_ORDER`, `pairX(gear)`: the gearbox. `totalRatio(gear)` is crank turns per turn of the rear
+  wheels, `roadSpeed(rpm, gear)` km/h. The upper shaft turns `FIXED_RATIO` times as fast as the wheels.
+- `LINKS` the ball joints of one side. `lift(axle, travel)` -> `{ low, top, lean }`, the outer joints and the lean of the
+  wheel after it moved up by `travel` mm; the arms keep their length.
+- `fuelLitres()` volume of the drawn fuel cell.
+
+## carParts.js
+Cards of the car's own parts, in the same form and under the same source rules as parts.js.

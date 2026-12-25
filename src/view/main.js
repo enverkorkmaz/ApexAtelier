@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { buildStudio } from './studio.js';
 import { buildEngine } from './engine.js';
 import { v6Steps } from './v6.js';
+import { carSteps } from './car/index.js';
 import { compactSteps } from './compact.js';
 import { startLights } from './loading.js';
 import { nearFirst } from './order.js';
@@ -10,14 +11,17 @@ import { MATERIALS, highlighted } from './materials.js';
 import { partsFor } from '../core/parts.js';
 import { CYLINDERS, FIRING_ORDER, cycleAngle, turboRpm } from '../core/v6.js';
 import { motorRpm, crankTorque } from '../core/ers.js';
+import { STEER, TRAVEL, place, roadSpeed } from '../core/car.js';
 import * as K from '../core/kinematics.js';
 
 const query = new URLSearchParams(location.search);
 const $ = (id) => document.getElementById(id);
 const TEXT = {
-  subtitle: ['2026 Formula 1 power unit', '2026 Formula 1 güç ünitesi'],
-  unit: ['Whole power unit', 'Tüm güç ünitesi'], v6: ['V6 engine', 'V6 motor'], cylinder: ['One cylinder', 'Tek silindir'],
-  section: ['Section', 'Kesit'], cutNone: ['Off', 'Kapalı'], cutAcross: ['Across the engine', 'Enine'], cutBank: ['Along the right bank', 'Sağ sıra boyunca'], cutMiddle: ['Down the middle', 'Ortadan boyuna'],
+  subtitle: ['2026 Formula 1 car', '2026 Formula 1 arabası'],
+  car: ['Whole car', 'Tüm araba'], unit: ['Power unit', 'Güç ünitesi'], v6: ['V6 engine', 'V6 motor'], cylinder: ['One cylinder', 'Tek silindir'],
+  section: ['Section', 'Kesit'], cutNone: ['Off', 'Kapalı'], cutAcross: ['Across the engine', 'Enine'], cutBank: ['Along the right bank', 'Sağ sıra boyunca'], cutMiddle: ['Down the middle', 'Ortadan boyuna'], cutLevel: ['Level, from above', 'Yatay, üstten'], cutThrough: ['Across the car', 'Enine'],
+  gear: ['Gear', 'Vites'], steer: ['Steering', 'Direksiyon'], travel: ['Suspension', 'Süspansiyon'], bodywork: ['Show bodywork', 'Dış gövdeyi göster'], straight: ['Wings: straight mode', 'Kanatlar: düzlük konumu'],
+  road: ['Road speed', 'Araç hızı'], wheelTurn: ['Rear wheels', 'Arka tekerlekler'], groupCar: ['Car', 'Araba'], groupEngine: ['Power unit', 'Güç ünitesi'],
   firing: ['Cylinder', 'Silindir'], turbo: ['Turbo, shown at', 'Turbo, gösterilen'], flow: ['Fuel flow, FIA limit', 'Yakıt akışı, FIA sınırı'],
   motor: ['Electric motor', 'Elektrik motoru'], boost: ['Electric torque at the crank, limit', 'Kranktaki elektrik torku, sınır'],
   crankTurn: ['Crank angle', 'Krank açısı'], meanSpeed: ['Mean piston speed', 'Ortalama piston hızı'], peak: ['Peak piston acceleration', 'En yüksek piston ivmesi'],
@@ -37,7 +41,9 @@ const t = (k) => TEXT[k][lang];
 const number = (s) => (lang ? s.replace(/(\d)\.(\d)/g, '$1,$2') : s);
 const fmt = (v, d = 0) => v.toLocaleString(lang ? 'tr-TR' : 'en-GB', { minimumFractionDigits: d, maximumFractionDigits: d });
 
-const loading = startLights(lang, query.has('clean'));
+// 'car' is everything; 'unit' the engine with its electric side; 'v6' the engine alone.
+const MODEL = ['cylinder', 'v6', 'unit'].find((m) => m === query.get('model')) ?? 'car', CAR = MODEL === 'car', WHOLE = MODEL !== 'cylinder', UNIT = MODEL === 'unit' || CAR;
+const loading = startLights(lang, query.has('clean'), CAR);
 await loading.step('studio');
 // ?renderer=webgpu is a trial of the newer renderer; ?fx= picks its effects (base, ao, ssr, bloom).
 // Without WebGPU the standard view opens instead.
@@ -53,15 +59,19 @@ if (!gpu) {
   renderer.compile(early, camera, scene);
   renderer.getContext().flush();
 }
-// 'unit' is the engine with its electric side; 'v6' the engine alone.
-const MODEL = ['cylinder', 'v6'].find((m) => m === query.get('model')) ?? 'unit', WHOLE = MODEL !== 'cylinder', UNIT = MODEL === 'unit';
 const PARTS = partsFor(MODEL);
-const engine = WHOLE ? await loading.run(v6Steps({ electric: UNIT })) : buildEngine();
+const engine = CAR ? await loading.run(carSteps()) : WHOLE ? await loading.run(v6Steps({ electric: UNIT })) : buildEngine();
 await loading.run(compactSteps(engine.root));
-const SCALE = WHOLE ? 0.006 : 0.01; // mm to scene units
+const SCALE = CAR ? 0.0022 : WHOLE ? 0.006 : 0.01; // mm to scene units
 engine.root.scale.setScalar(SCALE);
-if (WHOLE) engine.root.position.set(0, 0.1, UNIT ? -1 : 0.95); // centre the long engine over the turntable
-if (WHOLE) studio.floor.position.y = UNIT ? -0.46 : -0.42;
+if (CAR) {
+  engine.root.position.set(0, 0.34, -1.83); // wheels on the floor, middle of the car over the turntable
+  studio.floor.position.y = 0;
+  studio.stage();
+} else if (WHOLE) {
+  engine.root.position.set(0, 0.1, UNIT ? -1 : 0.95); // centre the long engine over the turntable
+  studio.floor.position.y = UNIT ? -0.46 : -0.42;
+}
 const clip = gpu?.adopt(engine.root);
 if (clip) { scene.add(clip); clip.add(engine.root); } else scene.add(engine.root);
 engine.pose(0);
@@ -72,9 +82,18 @@ const section = WHOLE ? createSection(engine.root, SCALE, gpu && { clip, toNode:
 const state = {
   deg: Number(query.get('deg') ?? 400), playing: false, rpm: Number(query.get('rpm') ?? 10500),
   explode: Number(query.get('explode') ?? 0), selected: null,
+  // Only the car: crank degrees that never wrap, gear, and how far each slider really has moved by now.
+  total: Number(query.get('deg') ?? 400), gear: Number(query.get('gear') ?? 4), steer: Number(query.get('steer') ?? 0), travel: Number(query.get('travel') ?? 0), straight: query.get('straight') === '1' ? 1 : 0,
 };
+const eased = { steer: state.steer, travel: state.travel, straight: state.straight };
 const startPlaying = !query.has('deg');
-const VIEWS = UNIT ? {
+/** A point of the car, [X, Y, Z] in mm, in the scene. */
+const inCar = (p) => new THREE.Vector3(...place(p)).multiplyScalar(SCALE).add(engine.root.position).toArray();
+const VIEWS = CAR ? Object.fromEntries(Object.entries({
+  hero: [[-3650, 3500, 1650], [1430, -40, 300]], front: [[-7000, 0, 900], [0, 0, 330]], side: [[1450, 7900, 700], [1450, 0, 330]], top: [[1450, 60, 8600], [1450, 0, 300]], rear: [[7400, 3500, 2000], [2050, 0, 300]],
+  through: [[-700, 2500, 1500], [1900, 0, 330]], level: [[1450, 900, 7600], [1450, 0, 100]], nose: [[-3000, 1700, 900], [-500, 0, 260]], cockpit: [[2500, 900, 2050], [1060, 0, 500]], pod: [[-400, 3300, 1300], [1700, 200, 330]],
+  engine: [[700, 2900, 1700], [2200, 0, 260]], gearbox: [[2500, 1150, 1250], [3120, 0, 210]], wheel: [[-900, 2200, 700], [0, 700, 270]], tail: [[5700, 1800, 1200], [3500, 0, 420]],
+}).map(([k, v]) => [k, v.map(inCar)])) : UNIT ? {
   hero: [[10.2, 4.0, 7.6], [0, 0.62, 0]], front: [[0, 2.4, 13], [0, 0.7, 0]], cross: [[2.6, 3.0, 10.4], [0, 0.55, 0.4]], rear: [[-7.6, 4.2, -10.4], [0, 0.8, -0.4]],
   top: [[0.01, 15, 3.4], [0, 0.4, 0]], side: [[14, 1.8, 0.1], [0, 0.75, 0.05]], bank: [[-9.2, 9.4, 5.2], [0.4, 0.4, 0]],
   battery: [[5.4, 4.4, 7.6], [0, 0, 1.9]], motor: [[3.3, 0.85, 0.98], [0, 0.1, 0.98]],
@@ -100,25 +119,29 @@ let pulled = 0;
 lookAt(view);
 if (query.has('clean')) document.body.classList.add('clean');
 
-const HOUSING = WHOLE ? ['block', 'head', 'liner', 'seats', 'crankcase', 'camCovers', 'coilCovers', 'sideFrames', 'mounts', 'frontCover', 'wiring', 'waterPumps', 'oilPumps', 'valveAir', 'throttles', 'plenum', 'intakeRunners', 'airSprings', ...(UNIT ? ['mguHousing', 'batteryCase'] : [])] : ['block', 'head', 'liner', 'seats'];
+// The skin of the car, and what lies under it: nobody can see the latter while the car is closed and together.
+const BODY = CAR ? ['nose', 'sidepods', 'engineCover', 'mirrors'] : [];
+const HOUSING = WHOLE ? ['block', 'head', 'liner', 'seats', 'crankcase', 'camCovers', 'coilCovers', 'sideFrames', 'mounts', 'frontCover', 'wiring', 'waterPumps', 'oilPumps', 'valveAir', 'throttles', 'plenum', 'intakeRunners', 'airSprings', ...(UNIT ? ['mguHousing', 'batteryCase'] : []), ...(CAR ? ['survivalCell', 'gearboxCase', 'brakeDucts', 'crashStructure'] : [])] : ['block', 'head', 'liner', 'seats'];
 // Nobody can see these while the housings are on and together, so they are skipped then. tools/hidden.mjs checks the list.
 const INSIDE = WHOLE ? ['piston', 'rings', 'pistonPin', 'bearings', 'liner', 'seats', 'intakeValves', 'exhaustValves', 'airSprings', 'fingers', 'sparkPlug',
   ...(UNIT ? ['mguGears', 'mguRotor', 'mguStator', 'batteryCells', 'batteryBoards', 'powerElectronics', 'hvSafety', 'dcdc'] : [])] : [];
+const BURIED = CAR ? [...PARTS.map((p) => p.id).filter((id) => !engine.own.includes(id) && !INSIDE.includes(id) && !['radiators', 'ersCoolers', 'chargeCoolers'].includes(id)), 'clutch', 'gears', 'gearChange', 'finalDrive'] : [];
 // The coolers stand in front of the engine's sides, so they can be put away.
 const COOLING = UNIT ? ['chargeCoolers', 'radiators', 'ersCoolers', 'oilCoolers', 'oilTank', 'coolantTank'] : [];
 const groupsOf = (id) => engine.parts.get(id).map((p) => p.group);
 const meshesOf = (id) => groupsOf(id).flatMap((g) => { const m = []; g.traverse((o) => o.isMesh && !o.userData.aid && m.push(o)); return m; });
 
-const INNER = 1, shade = studio.key.shadow; // drawing layer of the inside parts
+const INNER = 1, UNDER = 3, shade = studio.key.shadow; // drawing layers of the inside parts and of what the bodywork hides
 for (const id of INSIDE) for (const m of meshesOf(id)) m.layers.set(INNER);
+for (const id of BURIED) for (const m of meshesOf(id)) m.layers.set(UNDER);
 const shell = new THREE.Box3().setFromObject(engine.root);
 // The lamp needs a layer of its own (2, unused), or it would follow the camera's.
 shade.camera.layers.enable(2);
 shade.autoUpdate = false;
-function skipHidden(closed) {
-  const see = (layers, on) => { const was = layers.mask; if (on) layers.enable(INNER); else layers.disable(INNER); return layers.mask !== was; };
-  see(camera.layers, !closed || shell.containsPoint(camera.position));
-  return see(shade.camera.layers, !closed);
+function skipHidden(closed, covered) {
+  const see = (layers, inside) => { const was = layers.mask; for (const [layer, on] of [[INNER, inside || !(closed || covered)], [UNDER, inside || !covered]]) if (on) layers.enable(layer); else layers.disable(layer); return layers.mask !== was; };
+  see(camera.layers, shell.containsPoint(camera.position));
+  return see(shade.camera.layers, false);
 }
 
 function select(id) {
@@ -175,13 +198,14 @@ function drawText() {
   $('look').textContent = t(able ? 'look' : 'noLook');
   $('lang').textContent = lang ? 'English' : 'Türkçe';
   $('play').textContent = t(state.playing ? 'pause' : 'play');
-  $('list').replaceChildren(...PARTS.map((p) => {
+  const heading = (p) => (CAR && p === PARTS[0] ? 'groupCar' : CAR && p.id === PARTS.find((q) => !engine.own.includes(q.id)).id ? 'groupEngine' : null);
+  $('list').replaceChildren(...PARTS.flatMap((p) => {
     const b = el('button', p.name[lang], { onclick: () => select(state.selected === p.id ? null : p.id) });
     b.dataset.id = p.id;
     b.setAttribute('aria-pressed', state.selected === p.id);
-    return b;
+    return heading(p) ? [el('h3', t(heading(p))), b] : [b];
   }));
-  $('live').replaceChildren(...(WHOLE ? ['crankTurn', 'meanSpeed', 'peak', 'turbo', 'flow', ...(UNIT ? ['motor', 'boost'] : [])] : ['crank', 'speed', 'accel', 'volume', 'inLift', 'exLift', 'fuel']).map((k) => {
+  $('live').replaceChildren(...(CAR ? ['road', 'wheelTurn', 'crankTurn', 'turbo', 'flow', 'motor'] : WHOLE ? ['crankTurn', 'meanSpeed', 'peak', 'turbo', 'flow', ...(UNIT ? ['motor', 'boost'] : [])] : ['crank', 'speed', 'accel', 'volume', 'inLift', 'exLift', 'fuel']).map((k) => {
     const d = el('div');
     live[k] = el('dd');
     d.append(el('dt', t(k)), live[k]);
@@ -209,8 +233,15 @@ function drawLive(now) {
   $('cursor').style.left = `${at * 100}%`;
 }
 function drawNumbers(a) {
-  const { deg, rpm } = state, turns = lang ? 'dev/dk' : 'rpm';
-  if (WHOLE) {
+  const { rpm, deg } = state, turns = lang ? 'dev/dk' : 'rpm';
+  if (CAR) {
+    write(live.road, `${fmt(roadSpeed(rpm, state.gear))} km/${lang ? 'sa' : 'h'}`);
+    write(live.wheelTurn, `${fmt(roadSpeed(rpm, state.gear) / 3.6 / (Math.PI * 0.71) * 60)} ${turns}`);
+    write(live.crankTurn, `${fmt(a)}°`);
+    write(live.turbo, `${fmt(turboRpm(rpm))} ${turns}`);
+    write(live.flow, `${fmt(K.fuelEnergyFlow(rpm))} MJ/${lang ? 'sa' : 'h'}`);
+    write(live.motor, `${fmt(motorRpm(rpm))} ${turns}`);
+  } else if (WHOLE) {
     write(live.crankTurn, `${fmt(a)}°`);
     write(live.meanSpeed, `${fmt(K.meanPistonSpeed(rpm), 1)} m/s`);
     write(live.peak, `${fmt(Math.abs(K.pistonAcceleration(0, rpm)) / 9.80665)} g`);
@@ -251,7 +282,19 @@ $('cooling').parentElement.hidden = !UNIT;
 $('cooling').checked = query.get('cooling') !== '0';
 $('cooling').onchange = cooling;
 $('flame').checked = query.get('flame') !== '0';
-housing(); cooling();
+const bodywork = () => { for (const id of BODY) for (const g of groupsOf(id)) g.visible = $('bodywork').checked; };
+$('bodywork').checked = query.get('body') !== '0';
+$('bodywork').onchange = bodywork;
+$('straight').checked = state.straight === 1;
+$('straight').onchange = () => { state.straight = $('straight').checked ? 1 : 0; };
+for (const e of document.querySelectorAll('[data-only]')) e.hidden = e.dataset.only.split(' ').every((m) => m !== MODEL);
+for (const [id, k, most] of [['steer', 'steer', STEER.wheels], ['travel', 'travel', TRAVEL]]) {
+  $(id).value = state[k] / most;
+  $(id).oninput = () => { state[k] = Number($(id).value) * most; };
+}
+$('gear').value = state.gear;
+$('gear').onchange = () => { state.gear = Number($('gear').value); };
+housing(); cooling(); bodywork();
 for (const b of $('model').children) b.onclick = () => {
   const q = new URLSearchParams({ model: b.dataset.model, ...(gpu && { renderer: 'webgpu' }) });
   if (b.dataset.model !== MODEL) location.search = q;
@@ -259,9 +302,12 @@ for (const b of $('model').children) b.onclick = () => {
 
 // Section planes in the engine frame: normal towards the kept side, and how far the slider travels.
 const CUTS = {
+  ...(CAR && {
+    through: { normal: [0, 0, -1], from: -1860, to: 3530, start: 640, view: 'through' }, level: { normal: [0, -1, 0], from: -110, to: 880, start: 132, view: 'level' },
+  }),
   across: { normal: [0, 0, -1], from: -540, to: UNIT ? 780 : 195, start: UNIT ? 350 : 92, view: 'cross' },
   bank: { normal: [Math.SQRT1_2, -Math.SQRT1_2, 0], from: -110, to: 110, start: 0, view: 'bank' },
-  middle: { normal: [-1, 0, 0], from: -260, to: 260, start: 0, view: 'side' },
+  middle: { normal: [-1, 0, 0], from: CAR ? -930 : -260, to: CAR ? 930 : 260, start: 0, view: 'side' },
 };
 $('cut').hidden = !section;
 function cut() {
@@ -294,8 +340,8 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Escape') select(null);
   if (e.code === 'Space' && !e.target.closest('button,input,select')) { e.preventDefault(); toggle(); }
   if (e.target.closest('input,select')) return;
-  if (e.code === 'ArrowRight') state.deg += 2;
-  if (e.code === 'ArrowLeft') state.deg -= 2;
+  const turn = { ArrowRight: 2, ArrowLeft: -2 }[e.code];
+  if (turn) { state.deg += turn; state.total += turn; }
 });
 
 /** Everything the core knows, as an ordinary glTF file in metres for Blender, Unity and others. */
@@ -303,7 +349,7 @@ export async function exportGlb() {
   const { GLTFExporter } = await import('three/addons/exporters/GLTFExporter.js');
   const was = state.selected;
   select(null);
-  engine.setExplode(0); engine.pose(state.deg);
+  engine.setExplode(0); engine.pose(state.deg, drive());
   // glTF knows the plain materials, not the WebGPU ones.
   const swapped = [];
   engine.root.traverse((o) => { if (o.userData.metal) { swapped.push([o, o.material, o.userData.metal]); o.material = o.userData.metal; delete o.userData.metal; } });
@@ -359,6 +405,9 @@ function clear(gas) {
   return (open / PROBES.length) ** 3; // a mostly hidden burn should not tint what hides it
 }
 
+/** What the car does besides the crank. */
+function drive() { return { total: state.total, gear: state.gear, ...eased }; }
+
 const ray = new THREE.Raycaster();
 ray.layers.enableAll();
 let down = null;
@@ -381,7 +430,7 @@ if (query.has('part')) select(query.get('part'));
 
 // Step back and up as the engine comes apart, keeping whatever angle the user chose.
 function pullBack(to) {
-  const far = UNIT ? 0.8 : WHOLE ? 0.95 : 0.9, lift = WHOLE ? 0.75 : 1;
+  const far = CAR ? 0.55 : UNIT ? 0.8 : WHOLE ? 0.95 : 0.9, lift = WHOLE ? 0.75 : 1;
   const grow = (1 + far * to) / (1 + far * pulled), rise = (to - pulled) * lift;
   camera.position.sub(controls.target).multiplyScalar(grow).add(controls.target);
   camera.position.y += rise;
@@ -409,11 +458,12 @@ let frames = 0, since = performance.now(), shown = state.explode, drawn = '', fi
 renderer.setAnimationLoop((now) => {
   clock.update(now);
   const dt = Math.min(clock.getDelta(), 0.1);
-  if (state.playing) state.deg = K.wrap(state.deg + dt * cyclesPerSecond() * 720);
+  if (state.playing) { const on = dt * cyclesPerSecond() * 720; state.deg = K.wrap(state.deg + on); state.total += on; }
+  for (const k of Object.keys(eased)) { eased[k] += (state[k] - eased[k]) * Math.min(1, dt * 9); if (Math.abs(state[k] - eased[k]) < 1e-3) eased[k] = state[k]; }
   shown += (state.explode - shown) * Math.min(1, dt * 7);
   if (Math.abs(state.explode - shown) < 1e-4) shown = state.explode;
   if (shown !== pulled) pullBack(shown);
-  const pose = `${state.deg} ${shown}`, posed = pose !== drawn;
+  const pose = `${state.deg} ${shown} ${state.gear} ${eased.steer} ${eased.travel} ${eased.straight}`, posed = pose !== drawn;
   if (!controls.update() && !posed && left <= 0) return;
   if (posed && gpu) left = SETTLE;
   left--;
@@ -421,12 +471,13 @@ renderer.setAnimationLoop((now) => {
   engine.setExplode(shown);
   // Closed metal hides the burn, so it shines through. Above three firings a second it softens instead of flickering.
   const firings = state.playing ? cyclesPerSecond() * (WHOLE ? 6 : 1) : 0;
-  engine.setFlame({ shown: $('flame').checked, gain: Math.min(1, 3 / Math.max(firings, 1e-3)), through: WHOLE && $('housing').checked && !section.active(), clear });
-  engine.pose(state.deg);
+  engine.setFlame({ shown: $('flame').checked, gain: Math.min(1, 3 / Math.max(firings, 1e-3)), size: CAR ? SCALE / 0.006 : 1, through: WHOLE && $('housing').checked && !section.active() && !(CAR && $('bodywork').checked), clear });
+  engine.pose(state.deg, drive());
   scene.updateMatrixWorld();
   section?.update();
   // Turning the camera does not move a shadow.
-  const lit = section ? skipHidden($('housing').checked && shown === 0 && !section.active()) : false;
+  const together = shown === 0 && !section?.active(), closed = $('housing').checked && (together || (CAR && !section.active()));
+  const lit = section ? skipHidden(closed, CAR && together && closed && $('bodywork').checked) : false;
   if (posed || lit || left > 0) shade.needsUpdate = true;
   order();
   drawLive(now);
@@ -435,4 +486,4 @@ renderer.setAnimationLoop((now) => {
   // The new view needs a few pictures before its reflections settle. The engine starts when the lights go out.
   if (first++ === (gpu ? 12 : 1)) loading.out().then(() => { state.playing = startPlaying; drawText(); window.__apex.ready = true; });
 });
-window.__apex = { THREE, section, MODEL, engine, studio, state, exportGlb, core: K, inside: INSIDE, wake, ready: false, fps: 0 };
+window.__apex = { THREE, section, MODEL, engine, studio, state, exportGlb, core: K, inside: [...INSIDE, ...BURIED], wake, ready: false, fps: 0 };

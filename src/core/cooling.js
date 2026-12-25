@@ -13,11 +13,11 @@ export const COOLING_LIMITS = Object.freeze({ tubeWall: 0.18, tubeArea: 10, fin:
  */
 export const COOLERS = Object.freeze((() => {
   const list = [
-    { id: 'charge', length: 300, angle: 50, thick: 74, pitch: 11.5, tube: 5, wall: 0.4, tank: 46 },
-    { id: 'water', length: 240, angle: 38, thick: 60, pitch: 7.5, tube: 1.9, wall: 0.25, tank: 34 },
-    { id: 'ers', length: 126, angle: 26, thick: 48, pitch: 6.3, tube: 1.7, wall: 0.25, tank: 25 },
+    { id: 'charge', length: 300, angle: 30, thick: 74, pitch: 11.5, tube: 5, wall: 0.4, tank: 46 },
+    { id: 'water', length: 240, angle: 21, thick: 60, pitch: 7.5, tube: 1.9, wall: 0.25, tank: 34 },
+    { id: 'ers', length: 126, angle: 14, thick: 48, pitch: 6.3, tube: 1.7, wall: 0.25, tank: 25 },
   ], GAP = 13;
-  let [z, y] = [100, -30];
+  let [z, y] = [100, 62];
   return list.map((c) => {
     const s = Math.sin(c.angle * RAD), q = Math.cos(c.angle * RAD), from = Object.freeze([y, z]);
     z += (c.length + GAP) * q; y += (c.length + GAP) * s;
@@ -25,7 +25,7 @@ export const COOLERS = Object.freeze((() => {
   });
 })());
 /** Middle of a core across the car, its half width, and the depth of the outer tank. */
-export const CORE = Object.freeze({ centre: 550, half: 128, outer: 22 });
+export const CORE = Object.freeze({ centre: 526, half: 104, outer: 22 });
 export const cooler = (id) => COOLERS.find((c) => c.id === id);
 /** A point of a cooler in the engine frame: x outboard from its middle, s mm along the row, n mm to its engine side. */
 export const onCooler = (id, side, [x, s, n]) => {

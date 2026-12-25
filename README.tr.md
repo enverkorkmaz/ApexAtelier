@@ -1,12 +1,30 @@
 # Apex Atelier
 
-**Çalıştırıp kesebileceğin ve parçalarına ayırabileceğin bir 2026 Formula 1 güç ünitesi.**
+**Çalıştırıp kesebileceğin ve segmanlarına kadar parçalarına ayırabileceğin bir 2026 Formula 1 arabası.**
+
+![Arabanın tamamı: çıplak karbon; burun, motor kapağı, aynalar ve kanatlarda turuncu](docs/car.jpg)
+
+Araba içeriden dışarıya kuruldu. Sürücünün hücresinin arkasında elektrik motoru, bataryası ve soğutmasıyla çalışan bir V6 durur. Sekiz gerçek dişli çifti olan vites kutusu hareketi arka tekerleklere taşır. Çevrelerinde çalışan süspansiyon, dönen ön tekerlekler, frenler, kokpit, taban ve düzlükte yatan kanatlar vardır. Hiçbiri resim değildir: birkaç küçük işaret dışında her parça, tıklayıp kesebileceğin ya da çekip alabileceğin kapalı bir katıdır.
+
+## Araba
+
+| Dış gövdesiz | Ortadan boyuna |
+|---|---|
+| ![Dış gövde gizli: yaşam hücresinin arkasında motor, soğutucular ve vites kutusu](docs/open.jpg) | ![Arabanın ortadan kesiti: burun, direksiyon mili, koltuk, yakıt deposu, batarya, motor, vites kutusu](docs/car-section.jpg) |
+
+Vitesi değiştirince miller, arka tekerlekler ve araç hızı da değişir. Kaydırıcılar ön tekerlekleri çevirir ve süspansiyonu oynatır. Bir kutucuk dış gövdeyi kaldırır, bir başkası kanatları düzlük konumuna alır.
+
+![Parçalarına ayrılmış araba](docs/car-parts.jpg)
+
+| Sekiz vites, diferansiyel ve tahrik milleri | Kokpit |
+|---|---|
+| ![Gövdesi gizlenmiş dişliler ve üstlerindeki egzoz borusu](docs/gearbox.jpg) | ![Direksiyon, koltuk ve halo](docs/cockpit.jpg) |
+
+## Güç ünitesi
 
 ![Tüm güç ünitesi: elektrik motorunu saran turuncu batarya kutusu, arkasında çalışan V6 ve iki yanda soğutucular](docs/engine.jpg)
 
-V6'nın tamamı olması gerektiği gibi hareket eder: krank mili, altı silindir, iki kafa, 24 supap, dört eksantrik mili ve dişli tahriki, turbo, folyo sarılı egzoz manifoldları, wastegate valfleri, gaz kelebekleri, hava haznesi, yakıt hatları, kablolar ve rotorları gövdelerinin içinde dönen su ve yağ pompaları. Önünde elektrik tarafı durur: krankı kendi planet dişlisiyle süren elektrik motoru ve güç elektroniğiyle birlikte batarya. İki yanda eğimli birer soğutucu sırası durur; su, yağ ve hava borularıyla motora bağlanır. Bu, en küçük parçasına kadar incelenebilen bir arabaya giden ilk adım.
-
-## İçine bak
+Üstteki düğmelerle tüm araba, güç ünitesi, yalnız motor ve tek silindir arasında geçersin. V6 olması gerektiği gibi hareket eder: krank mili, altı silindir, iki kafa, 24 supap, dört eksantrik mili ve dişli tahriki, turbo, wastegate valfleri, gaz kelebekleri ve rotorları gövdelerinin içinde dönen su ve yağ pompaları. Önünde elektrik tarafı durur: krankı kendi planet dişlisiyle süren elektrik motoru ve güç elektroniğiyle birlikte batarya. İki yanda eğimli birer soğutucu sırası vardır.
 
 ![Motorun enine kesiti: iki silindir, pistonlar, biyel, supaplar ve kamlar](docs/section.jpg)
 
@@ -39,13 +57,15 @@ Node.js gerekir. `Start.cmd` dosyasına çift tıkla ya da:
     npm ci
     npm run dev
 
-Sonra http://127.0.0.1:5328 adresini aç. Model tarayıcıda kurulur, bu birkaç saniye sürer: iş ilerledikçe beş kırmızı ışık yanar, sönünce motor çalışır. Sürükleyince döner, tekerlekle yaklaşır, tıklayınca parçayı anlatır. Boşluk tuşu durdurur, ok tuşları krankı iki derece çevirir, Escape kartı kapatır.
+Sonra http://127.0.0.1:5328 adresini aç. Model tarayıcıda kurulur; burada ilk açılış on, sonrakiler altı saniye sürdü: iş ilerledikçe beş kırmızı ışık yanar, sönünce motor çalışır. Sürükleyince döner, tekerlekle yaklaşır, tıklayınca parçayı anlatır. Boşluk tuşu durdurur, ok tuşları krankı iki derece çevirir, Escape kartı kapatır.
 
 ## Ne kadarı gerçek?
 
 - **FIA kuralı**: 2026 Formula 1 Kuralları, Bölüm C, sürüm 21 (19 Ekim 2026) sınırları içinde.
 - **Hesaplandı**: bu sınırlardan çıkar, örneğin 53,05 mm strok.
 - **Temsili**: bizim makul seçimimiz. Takımlar gerçek tasarımlarını gizli tutar.
+
+Dış gövde bizim çizimimizdir. Kurallar her parçaya içinde kalması gereken bir alan verir. Bir test; burnun, yaşam hücresinin, yan bölmelerin, motor kapağının, tabanın, kanatların, aynaların, arka çarpışma yapısının ve egzoz çıkışının çizilen bütün yüzeylerini bu alana göre ölçer. Kurallarda eğriler, boşluklar, yükler ve çarpışma testleri gibi daha pek çok şart vardır. Onlar denetlenmedi, yani bu yarışa uygun bir araba değildir. Dingil mesafesi, dişliler, miller, frenler ve tekerlek göbekleri kartlarında yazan sınırlara uyar. Lastik ölçüleri bir takımın yayımladığı ölçülerdir. Halo herkes için aynı standart parçadır ama çizimi açık değildir; bizimki görünüşüne göre çizildi. Küçük yarıklar ve kanatçıklar, fren boruları, kabloların çoğu ve diferansiyelin içi çizilmedi. Hava akışı, yol tutuş ve tur zamanı hesaplanmaz.
 
 Motor araca kuralların söylediği noktalardan bağlanır: şasiye altı, vites kutusuna dört saplama, iki yüz arası 480 mm. Turbo bloğun hemen arkasında, burnu V'nin içinde durur; FIA'nın kendi çiziminde olduğu gibi her sıranın egzozu ona kendi yanından girer. Tam yeri bizim seçimimizdir. Kurallar turboyu ayrıca bir hacmin içinde tutar, ama FIA bu hacmi yalnız takımlara ve motor üreticilerine açık CAD verisi olarak yayımlıyor; o dosyayı görmedik, bu yüzden turbo ona göre denetlenmedi.
 
@@ -63,14 +83,14 @@ Hareket bu ölçüler için kesindir. Silindirler 90° V6'ya uygun olarak 1-5-2-
 | 2 | Tam V6: blok, kafalar, eksantrikler, turbo, egzoz, kesitler | Bitti |
 | 2.5 | Daha gerçekçi görüntü. WebGPU denendi, az fark etti. Motorun dışı artık gerçek motor fotoğraflarına ve FIA bağlantı noktalarına göre: üçgen yan çerçeveler, ince eksantrik kapakları, tek demet halinde folyo sarılı egzoz, yuvarlak hava haznesi, ön kapak, bloğun arkasına sokulmuş derli toplu turbo ve çevresindeki borular, kablolar, sensörler. Pompaların içi de çizildi, hareketlerini kranktan dişlilerle alıyorlar | Bitti |
 | 3 | Güç ünitesi: MGU-K, batarya ve radyatörleri, yağ soğutucuları, depoları, pompaları, borularıyla soğutma | Bitti |
-| 4 | Arabanın tamamı | Planlandı |
+| 4 | Arabanın tamamı: yaşam hücresi, kokpit, vites kutusu, tekerlekler, frenler, süspansiyon, direksiyon, taban, kanatlar ve dış gövde; vites değiştirme, direksiyon, kesit ve parçalamayla | Bitti |
 | 5 | Atölye: ölçüleri değiştir, sonucu gör | Planlandı |
 | 6 | İkinci araç | Planlandı |
 
 ## Bilmekte fayda var
 
 - İki ekran kartlı dizüstünde Chrome yavaş olanı seçebilir. Windows Ayarlar, Ekran, Grafik bölümünde Chrome'u Yüksek performans yapıp yeniden başlat.
-- **Yeni görüntü (deneme)** düğmesi aynı motoru WebGPU ile çizer. Hız ölçümleri ve geliştirici komutları [İngilizce README](README.md) içinde.
+- **Yeni görüntü (deneme)** düğmesi aynı modeli WebGPU ile çizer. Hız ölçümleri ve geliştirici komutları [İngilizce README](README.md) içinde.
 - GLB düğmesi modeli Blender, Unity veya Unreal için metre ölçüsünde kaydeder.
 
 Bir [Ancalimon AI Lab](https://github.com/enverkorkmaz/AncalimonAILab) projesi, [MIT Lisansı](LICENSE) altında. Formula 1, FIA veya herhangi bir takımla bağlantısı yoktur.

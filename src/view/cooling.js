@@ -207,16 +207,16 @@ export function buildCooling({ part, add, root }) {
   for (const k of [-1, 1]) {
     const g = part('ersCoolers', AWAY.ers(k)), b = buckets(), side = ([x, y, z]) => [k * x, y, z], P = [286, 500];
     const port = (i, far) => { const [s] = PORTS.ers[i], c = cooler('ers'), n = (d) => onCooler('ers', 1, [-CORE.half - c.tank / 2, s, -(c.thick / 2 + d)]); return [n(8), ...far.map(n)]; };
-    const cold = [...port(1, [40]), [403, 262, 604], [394, 172, 588], [350, 122, 545], [303, 116, 510], [286, 100, 500], [286, 84, 500]], out = [[286, 34, 470], [286, 34, 446]];
+    const cold = [...port(1, [40]), [396, 200, 706], [370, 140, 640], [328, 118, 560], [298, 116, 512], [286, 100, 500], [286, 84, 500]], out = [[286, 34, 470], [286, 34, 446]];
     line(cold.map(side), 8, b, { hose: true, seg: 24 });
     const a = 128 * RAD, m = (r) => [-r * Math.cos(a), r * Math.sin(a)];
     if (k > 0) {
       const [hot, back] = BATTERY_PORTS;
-      line([[235, -55, hot], [262, -54, hot + 1], [306, -38, 256], [350, 0, 326], [384, 80, 430], [402, 190, 510], [403, 280, 544], ...port(0, [40]).reverse()], 8, b, { hose: true, seg: 24 });
+      line([[235, -55, hot], [262, -54, hot + 1], [306, -38, 256], [350, 0, 326], [384, 72, 430], [396, 104, 546], [402, 172, 634], ...port(0, [40]).reverse()], 8, b, { hose: true, seg: 24 });
       line([...out, [283, 4, 390], [272, -42, 326], [257, -54, back + 3], [235, -55, back]], 8, b, { hose: true, seg: 24 });
     } else {
       const [hot, back] = MOTOR_PORTS;
-      line([[...m(92), hot], [...m(108), hot], [104, 101, hot + 1], [180, 96, hot + 8], [256, 82, 312], [326, 78, 368], [386, 120, 462], [403, 220, 520], [403, 290, 546], ...port(0, [40]).reverse()].map(side), 8, b, { hose: true, seg: 24 });
+      line([[...m(92), hot], [...m(108), hot], [104, 101, hot + 1], [180, 96, hot + 8], [256, 82, 312], [326, 78, 368], [384, 82, 450], [396, 108, 550], [402, 172, 634], ...port(0, [40]).reverse()].map(side), 8, b, { hose: true, seg: 24 });
       line([...out, [274, 64, 434], [236, 88, 426], [180, 97, back + 5], [104, 101, back + 1], [...m(108), back], [...m(92), back]].map(side), 8, b, { hose: true, seg: 24 });
     }
     lay(add, g, b, M.steel, 'ers');

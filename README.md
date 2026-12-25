@@ -1,12 +1,30 @@
 # Apex Atelier
 
-**A 2026 Formula 1 power unit you can run, cut open and take apart.**
+**A 2026 Formula 1 car you can run, cut open and take apart, down to the piston rings.**
+
+![The whole car: bare carbon with orange on the nose, the engine cover, the mirrors and the wings](docs/car.jpg)
+
+The car is built from the inside out. A running V6 with its electric motor, battery and cooling sits behind the driver's cell. A gearbox with eight real gear pairs takes the drive to the rear wheels. Around them stand suspension that moves, front wheels that steer, brakes, a cockpit, a floor and wings whose flaps lie flat for the straights. Nothing is a picture: apart from a few small markings, every part is a closed solid that you can click, cut or pull away.
+
+## The car
+
+| Without its bodywork | Down the middle |
+|---|---|
+| ![The engine, coolers and gearbox behind the survival cell, bodywork hidden](docs/open.jpg) | ![A cut along the middle of the car: nose, steering column, seat, fuel cell, battery, engine, gearbox](docs/car-section.jpg) |
+
+Change gear and the shafts, the rear wheels and the road speed follow. Sliders steer the front wheels and move the suspension. One checkbox takes the bodywork off, another puts the wings into the position for straights.
+
+![The car taken apart](docs/car-parts.jpg)
+
+| Eight gears, the differential and the drive shafts | The cockpit |
+|---|---|
+| ![The gears without their case, with the tailpipe above them](docs/gearbox.jpg) | ![Steering wheel, seat and halo](docs/cockpit.jpg) |
+
+## The power unit
 
 ![The whole power unit: the orange battery case around the electric motor, the running V6 behind it and a row of coolers on each side](docs/engine.jpg)
 
-The whole V6 moves as it should: crankshaft, six cylinders, both heads, 24 valves, four camshafts and their gear train, turbocharger, foil-wrapped exhaust headers, wastegates, throttles, plenum, fuel lines, wiring, and water and oil pumps whose rotors turn inside their casings. Ahead of it sits the electric side: the motor that drives the crank through its own planetary gear, and the battery with its power electronics. A sloping row of coolers stands on each side, joined to the engine by water, oil and air pipes. It is the first step towards a whole car that you can explore down to its smallest part.
-
-## Look inside
+Buttons at the top switch between the whole car, the power unit, the engine alone and one cylinder. The V6 moves as it should: crankshaft, six cylinders, both heads, 24 valves, four camshafts and their gear train, turbocharger, wastegates, throttles, and water and oil pumps whose rotors turn inside their casings. Ahead of it sits the electric side: the motor that drives the crank through its own planetary gear, and the battery with its power electronics. A sloping row of coolers stands on each side.
 
 ![A cut across the engine: two cylinders, pistons, a connecting rod, valves and cams](docs/section.jpg)
 
@@ -39,7 +57,7 @@ Needs Node.js. Double-click `Start.cmd`, or:
     npm ci
     npm run dev
 
-Open http://127.0.0.1:5328. Drag to rotate, scroll to zoom, click a part to read about it. The model is built in your browser, which takes a few seconds: five red lights come on as the work advances, and the engine runs when they go out. Space pauses, the arrow keys turn the crank by two degrees, Escape closes the card. English and Turkish.
+Open http://127.0.0.1:5328. Drag to rotate, scroll to zoom, click a part to read about it. The model is built in your browser, which took ten seconds here the first time and six after that: five red lights come on as the work advances, and the engine runs when they go out. Space pauses, the arrow keys turn the crank by two degrees, Escape closes the card. English and Turkish.
 
 ## What is real
 
@@ -48,6 +66,8 @@ Every number on a part card says where it comes from:
 - **FIA rule**: inside the limits of the 2026 Formula 1 Regulations, Section C, issue 21 (19 October 2026).
 - **Calculated**: follows from those limits, such as the 53.05 mm stroke.
 - **Representative**: our own plausible choice. Teams keep their real designs secret.
+
+The bodywork is our own drawing. The rules give each piece a space it must stay inside, and a test measures every drawn surface of the nose, survival cell, sidepods, engine cover, floor, wings, mirrors, rear crash structure and tailpipe against that space. The rules contain many more demands, on curves, gaps, loads and crash tests for example. Those are not checked, so this is not a legal car. Wheelbase, gears, shafts, brakes and hubs keep to the limits named on their cards. Tyre sizes are the ones a team has published. The halo is a standard part whose drawing is not public; ours follows pictures. Small slots and winglets are left out, and so are the brake pipes, most cables and the inside of the differential. Air flow, grip and lap times are not calculated.
 
 The engine is bolted into the car where the rules say: six studs to the chassis, four to the gearbox, 480 mm between the two faces. The turbo sits close behind the block with its nose in the V, and each bank's exhaust enters it from its own side, as in the FIA's own sketch. Its exact place is our choice. The rules also keep it inside a volume that the FIA publishes only as CAD data for teams and engine makers; we have not seen that file, so the turbo is not checked against it.
 
@@ -65,7 +85,7 @@ The motion is exact for these dimensions. Cam lobes are computed from the path o
 | 2 | The whole V6: block, heads, camshafts, turbo, exhaust, sections | Done |
 | 2.5 | A more realistic look. WebGPU was tried and helped only a little. The outside now follows photos of real engines and the FIA mounting points: triangular side frames, slim cam covers, one foil-wrapped exhaust bundle, a round plenum, a front cover, a compact turbo tucked in behind the block, and the pipes, cables and sensors around it. The pumps have real insides and are driven by gears from the crank | Done |
 | 3 | The power unit: MGU-K, battery, and cooling with its radiators, oil coolers, tanks, pumps and pipes | Done |
-| 4 | The whole car | Planned |
+| 4 | The whole car: survival cell, cockpit, gearbox, wheels, brakes, suspension, steering, floor, wings and bodywork, with gear changes, steering, sections and taking apart | Done |
 | 5 | Workshop: change dimensions and see what happens | Planned |
 | 6 | A second vehicle | Planned |
 
@@ -75,18 +95,20 @@ The motion is exact for these dimensions. Cam lobes are computed from the path o
 
 ## New view (trial)
 
-The **New view** button, or `?renderer=webgpu`, draws the same engine with WebGPU: contact shadows, reflections between parts and in the floor, and steadier edges. The standard view stays the default and opens by itself where WebGPU is missing. `?fx=base` turns the effects off; `?fx=ao,ssr,bloom` picks them.
+The **New view** button, or `?renderer=webgpu`, draws the same model with WebGPU: contact shadows, reflections between parts and in the floor, and steadier edges. The standard view stays the default and opens by itself where WebGPU is missing. `?fx=base` turns the effects off; `?fx=ao,ssr,bloom` picks them.
 
-Frames per second of the whole power unit at 1280x720, no cap, playing:
+Frames per second at 1280x720, no cap, playing:
 
 | | GTX 1050 | Intel HD 630 |
 |---|---|---|
-| Standard | 165 | 27 |
-| New view | 76 | 16 |
-| Standard, cut across | 97 | 18 |
-| New view, cut across | 50 | 14 |
+| Whole car | 196 | 40 |
+| Bodywork off | 117 | 30 |
+| Cut down the middle | 71 | 27 |
+| Whole car, new view | 92 | 23 |
+| Cut down the middle, new view | 38 | not measured |
+| Power unit alone | 166 | 27 to 42 |
 
-The Intel numbers changed from run to run, between 27 and 42 for the standard view.
+The new view is slower than our target of 50 when the car is cut open. The Intel numbers change from run to run.
 
 A paused engine is not drawn again until something changes, so it leaves the graphics chip alone.
 
@@ -102,7 +124,7 @@ A paused engine is not drawn again until something changes, so it leaves the gra
     node tools/docs.mjs       # retakes the pictures on this page
     node tools/look.mjs hero "?deg=60&view=hero"   # saves shots/hero.png
 
-`?model=` is unit (the default), v6 (the engine alone) or cylinder. `?deg=` freezes the crank. `?cut=` is across, bank or middle, with `?at=` in mm. `?view=` accepts hero, front, rear, side, top, turbo, header, gears and bank for the V6, hero, front, rear, side, top, battery, motor and cooling for the whole power unit, and hero, front, crown, train, crank and chamber for the cylinder. `?explode=1`, `?part=rod`, `?housing=0`, `?cooling=0` and `?clean=1` also work.
+`?model=` is car (the default), unit (the power unit), v6 (the engine alone) or cylinder. `?deg=` freezes the crank. `?cut=` is across, bank or middle, and through, middle or level for the car, with `?at=` in mm. `?view=` accepts hero, front, rear, side, top, nose, cockpit, pod, engine, gearbox, wheel and tail for the car, hero, front, rear, side, top, turbo, header, gears and bank for the V6, hero, front, rear, side, top, battery, motor and cooling for the whole power unit, and hero, front, crown, train, crank and chamber for the cylinder. For the car, `?gear=` is 1 to 8, `?steer=` is in degrees, `?travel=` in mm, `?straight=1` lays the wings flat and `?body=0` takes the bodywork off. `?explode=1`, `?part=rod`, `?housing=0`, `?cooling=0` and `?clean=1` also work.
 
 An [Ancalimon AI Lab](https://github.com/enverkorkmaz/AncalimonAILab) project, under the [MIT License](LICENSE). Not affiliated with Formula 1, the FIA or any team.
 

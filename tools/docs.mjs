@@ -6,13 +6,19 @@ const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d
 const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
 const all = { x: 0, y: 0, width: 1600, height: 900 };
 for (const [name, query, clip] of [
-  ['engine', '?deg=60&clean=1&view=hero', { x: 130, y: 70, width: 1280, height: 780 }],
-  ['cooling', '?deg=60&clean=1&view=cooling', { x: 60, y: 20, width: 1440, height: 830 }],
+  ['car', '?deg=60&clean=1&steer=-6', { x: 20, y: 130, width: 1460, height: 700 }],
+  ['open', '?deg=60&clean=1&body=0&view=engine', all],
+  ['car-section', '?deg=60&clean=1&cut=middle', { x: 60, y: 240, width: 1480, height: 420 }],
+  ['car-parts', '?deg=60&clean=1&explode=1', all],
+  ['gearbox', '?deg=60&clean=1&body=0&housing=0&flame=0&view=gearbox', all],
+  ['cockpit', '?deg=60&clean=1&view=cockpit', all],
+  ['engine', '?model=unit&deg=60&clean=1&view=hero', { x: 0, y: 70, width: 1480, height: 780 }],
+  ['cooling', '?model=unit&deg=60&clean=1&view=cooling', { x: 60, y: 20, width: 1440, height: 830 }],
   ['section', '?model=v6&deg=70&clean=1&cut=across', { x: 0, y: 30, width: 1600, height: 840 }],
-  ['battery', '?deg=60&clean=1&flame=0&view=battery&housing=0&cooling=0', { x: 200, y: 60, width: 1200, height: 800 }],
-  ['motor', '?deg=60&clean=1&flame=0&view=motor&cut=middle&cooling=0', { x: 200, y: 50, width: 1200, height: 800 }],
+  ['battery', '?model=unit&deg=60&clean=1&flame=0&view=battery&housing=0&cooling=0', { x: 200, y: 60, width: 1200, height: 800 }],
+  ['motor', '?model=unit&deg=60&clean=1&flame=0&view=motor&cut=middle&cooling=0', { x: 200, y: 50, width: 1200, height: 800 }],
   ['turbo', '?model=v6&deg=60&clean=1&flame=0&view=turbo', all],
-  ['parts', '?deg=60&clean=1&explode=1', { x: 180, y: 60, width: 1260, height: 840 }],
+  ['parts', '?model=unit&deg=60&clean=1&explode=1', { x: 20, y: 60, width: 1440, height: 840 }],
   ['app', '?model=v6&deg=60&lang=en&part=exhaustHeaders', all],
   ['cylinder', '?model=cylinder&deg=30&clean=1', { x: 400, y: 0, width: 800, height: 900 }],
 ]) {

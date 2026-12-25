@@ -1,6 +1,7 @@
 // The same metals as ../materials.js for the WebGPU renderer: identical numbers, detail rewritten in WGSL.
 import * as THREE from 'three/webgpu';
-import { uniform, wgslFn, positionGeometry, fwidth, float, vec3, vec4, normalViewGeometry, positionView, uv, faceDirection, modelNormalMatrix, cameraViewMatrix, materialColor } from 'three/tsl';
+import { LIVERY } from '../materials.js';
+import { uniform, wgslFn, positionGeometry, fwidth, float, vec3, vec4, normalViewGeometry, positionView, uv, faceDirection, modelNormalMatrix, cameraViewMatrix, materialColor, max, mix } from 'three/tsl';
 
 const noise = wgslFn(`
 fn vnoise(p: vec3f) -> f32 {
@@ -24,7 +25,21 @@ const PATTERN = [
   `let w = vec2f(p.x + p.y, p.z) / 5.; let s = floor(w.x) + floor(w.y); let k = s - 4. * floor(s / 4.);
    if (k < 2.) { return .55 + .45 * sin(fract(w.x) * 3.1416); } return .4 * sin(fract(w.y) * 3.1416);`,
   'return smoothstep(.45, .8, abs(fract(p.x / 1.7) - .5) * 2.);',
+  `let w = vec2f(p.x + p.y, p.z) / 6.; let s = floor(w.x) + floor(w.y); let k = s - 4. * floor(s / 4.);
+   if (k < 2.) { return .5 + .3 * sin(fract(w.x) * 3.1416); } return .4 * sin(fract(w.y) * 3.1416);`,
 ];
+/** Paint on the bodywork: x orange, y white. */
+const livery = wgslFn(`
+fn livery(p: vec3f) -> vec2f {
+  ${LIVERY.map(([k, v]) => `let ${k} = ${v};`).join('\n  ')}
+  let d = vec2f(orange, white);
+  return clamp(d / max(fwidth(d), vec2f(1e-4)) + .5, vec2f(0.), vec2f(1.));
+}`);
+const coat = wgslFn(`
+fn coat(base: vec3f, d: f32, keep: f32, paint: vec2f) -> vec3f {
+  let c = mix(base * (1. + 1.1 * (d - .4) * keep), vec3f(.8, .115, .006), paint.x);
+  return mix(c, vec3f(.62, .63, .64), paint.y);
+}`);
 // Embossed foil, see ../materials.js. s is mm along and around the pipe.
 const dimple = wgslFn(`
 fn dimple(q: vec2f) -> f32 {
@@ -86,6 +101,12 @@ export function toNode(m) {
     let rough = uniform(m.roughness).add(d.sub(0.5).mul(0.1).mul(keep)).add(wear.sub(0.5).mul(grime).mul(1.6)).clamp(0.06, 1);
     if (spec.finish === 6) rough = rough.add(float(0.5).sub(d).mul(0.25).mul(keep));
     if (spec.finish === 9) rough = rough.add(float(0.5).sub(d).mul(0.3).mul(keep));
+    if (spec.finish === 11) {
+      const paint = livery({ p }).toVar(), bare = float(1).sub(max(paint.x, paint.y));
+      n.colorNode = vec4(coat({ base: tint({ base: materialColor, p, d, wear, keep, grime }), d, keep, paint }), 1);
+      n.metalnessNode = uniform(m.metalness).mul(bare);
+      rough = mix(float(0.34), rough.add(float(0.5).sub(d).mul(0.2).mul(keep)), bare);
+    }
     n.roughnessNode = rough;
     if (spec.finish === 8) {
       const at = uv().toVar(), near = float(1).sub(fwidth(at).length().mul(spec.finest).smoothstep(0.2, 0.5)).toVar();

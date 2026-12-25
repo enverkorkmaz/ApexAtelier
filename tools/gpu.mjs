@@ -11,7 +11,7 @@ const start = async (...args) => {
 };
 const { browser, page, problems, open } = await start('--enable-unsafe-webgpu');
 const shot = async (name) => { await page.waitForTimeout(1500); await page.screenshot({ path: `shots/${name}.png` }); };
-const R = '?renderer=webgpu&lang=tr';
+const R = '?renderer=webgpu&lang=tr&model=unit';
 console.log('opens in', await open(R), 'ms');
 assert.ok(await page.evaluate(() => window.__apex.studio.renderer.backend.isWebGPUBackend));
 assert.equal(await page.getAttribute('#look', 'aria-pressed'), 'true');
@@ -40,7 +40,12 @@ await page.selectOption('#cutKind', 'none');
 await page.setViewportSize({ width: 1000, height: 800 });
 await shot('m-resized');
 await page.setViewportSize({ width: 1280, height: 720 });
-await open(`${R}&model=cylinder&deg=30`);
+await open(R.replace('unit', 'car'));
+await shot('m-car');
+for (const kind of ['through', 'middle', 'level']) { await page.selectOption('#cutKind', kind); await shot(`m-car-${kind}`); assert.ok(await page.evaluate(() => window.__apex.section.crossed()) > 15); }
+await page.selectOption('#cutKind', 'none');
+await page.uncheck('#bodywork'); await shot('m-car-open');
+await open(`${R.replace('unit', 'cylinder')}&deg=30`);
 await shot('m-cylinder');
 await page.click('#look');
 await page.waitForFunction(() => window.__apex?.ready && !window.__apex.studio.renderer.backend);
