@@ -45,6 +45,12 @@ export function buildFuelPump({ part, add }, bank, cam, centre, along) {
   return (deg) => { move.position.y = plungerHeight(ROLLER_AT - camAngle(deg)); };
 }
 
+/** Where each bank's wastegate sits beside the turbine, and which way its actuator points. */
+export const wastegate = (k) => {
+  const a = (k > 0 ? -56 : 127) * RAD;
+  return { seat: [TURBO.axis[0] + k * 116, TURBO.axis[1] + (k > 0 ? -72 : 44), TURBO.compressorRear - TURBO.gap - 62], dir: [Math.cos(a), Math.sin(a), 0] };
+};
+
 /** Everything that hangs on the finished engine. */
 export function buildPlumbing({ part, add }) {
   for (const bank of ['right', 'left']) {
@@ -120,14 +126,14 @@ export function buildPlumbing({ part, add }) {
     {
       const g = part('wiring', vec(k * 260, 90, -220)), hub = at(1.5, 350, -190), t = [k * 187.5, 288, -197], soft = [], ends = [];
       soft.push(tube([[t[0] + k * 7, t[1] + 3, t[2]], [t[0] + k * 20, t[1] + 6, t[2] - 8], [k * 226, 272, -214], [k * 244, 252, -210], hub], 2.4));
-      const ZT = TURBO.compressorRear - TURBO.gap, seat = [k * 128, TURBO.axis[1] + (k > 0 ? -58 : 6), ZT - 84], u = vec(k * 0.8, k > 0 ? -0.6 : 0.6, 0).normalize();
+      const { seat, dir: aimed } = wastegate(k), u = vec(...aimed);
       const tip = [seat[0] + u.x * 68, seat[1] + u.y * 68, seat[2]];
       ends.push(aim(plug(6, 13), tip, u.toArray()));
-      soft.push(tube([[tip[0] + u.x * 12, tip[1] + u.y * 12, tip[2]], [tip[0] + u.x * 26, tip[1] + u.y * 22, tip[2] + 14], ...(k > 0 ? [[k * 236, 110, -380], [k * 256, 170, -300]] : [[k * 236, 222, -390], [k * 250, 222, -310]]), [k * 257, 214, -226], [k * 251, 234, -206], hub], 2.4));
+      soft.push(tube([[tip[0] + u.x * 12, tip[1] + u.y * 12, tip[2]], [tip[0] + u.x * 26, tip[1] + u.y * 22, tip[2] + 14], ...(k > 0 ? [[k * 214, 40, -350], [k * 226, 90, -290]] : [[k * 214, 300, -330], [k * 236, 262, -262]]), [k * 257, 214, -226], [k * 251, 234, -206], hub], 2.4));
       if (k > 0) {
-        const zs = ZT + 38, a = 24 * RAD, s0 = [TURBO.axis[0] + 28 * Math.cos(a), TURBO.axis[1] + 28 * Math.sin(a), zs], d = [Math.cos(a), Math.sin(a), 0];
+        const zs = TURBO.compressorRear - TURBO.gap / 2 - 1, a = 24 * RAD, s0 = [TURBO.axis[0] + 28 * Math.cos(a), TURBO.axis[1] + 28 * Math.sin(a), zs], d = [Math.cos(a), Math.sin(a), 0];
         ends.push(aim(merge([cyl(5.2, 0, 14), cyl(7, 13, 18, 6), plug(5.6, 14).translate(0, 18, 0)]), s0, d));
-        soft.push(tube([[s0[0] + 30 * d[0], s0[1] + 30 * d[1], zs], [s0[0] + 46 * d[0], s0[1] + 44 * d[1], zs + 6], [130, 232, zs + 14], [200, 236, -270], [240, 238, -222], hub], 2.4));
+        soft.push(tube([[s0[0] + 30 * d[0], s0[1] + 30 * d[1], zs], [s0[0] + 46 * d[0], s0[1] + 44 * d[1], zs + 6], [130, 232, zs + 3], [196, 240, -258], [240, 238, -222], hub], 2.4));
       }
       add(g, merge(soft), M.sleeve, 'rearCables'); add(g, merge(ends), M.rubber);
     }
@@ -155,7 +161,7 @@ export function buildPlumbing({ part, add }) {
     // ---- turbo stays and flange bolts
     {
       const g = part('bearingHousing', vec(k * 40, -70, 40)), mid = TURBO.compressorRear - TURBO.gap / 2 - 1, a = [k * 23, TURBO.axis[1] - 23, mid], b = [k * 50, 50, -163];
-      add(g, merge([tube([a, [k * 46, 128, mid], [k * 64, 98, -298], [k * 66, 74, -240], [k * 56, 54, -190], b], 5, { seg: 24 }), barZ(9, -168, -160, { chamfer: 0.8, seg: 32 }).translate(b[0], b[1], 0), aim(cyl(9, 0, 14), a, [k, -1, 0])]), M.frame, 'turboStays');
+      add(g, merge([tube([a, [k * 38, 132, mid], [k * 50, 84, mid], [k * 53, 58, mid + 14], [k * 52, 50, -226], b], 5, { seg: 24 }), barZ(9, -168, -160, { chamfer: 0.8, seg: 32 }).translate(b[0], b[1], 0), aim(cyl(9, 0, 14), a, [k, -1, 0])]), M.frame, 'turboStays');
       add(g, merge([barZ(4, -174, -167, { chamfer: 0.6, seg: 6 }).translate(b[0], b[1], 0)]), M.steel);
     }
   }

@@ -10,7 +10,7 @@ import { createRig, vec } from './rig.js';
 import { createFlames } from './flame.js';
 import * as P from './pieces.js';
 import { buildPumps, DRIVE_SLOT, WATER_INLET } from './pumps.js';
-import { buildFuelPump, buildPlumbing, PUMP_LEAN } from './plumbing.js';
+import { buildFuelPump, buildPlumbing, PUMP_LEAN, wastegate } from './plumbing.js';
 import { FUEL_PUMP } from '../core/pumps.js';
 
 const ROWS = [1, 0, -1].map((k) => k * V6.boreSpacing);
@@ -483,8 +483,8 @@ export function buildV6() {
       const g = part('exhaustHeaders', along(170, 60, -30), B);
       const R = 17.5, zc = -196, port = W + 14;
       const lanes = [
-        { at: [89, 114], bend: [[122, EX_EXIT.y, 100], [89, 114, 104], [89, 114, 10]] },
-        { at: [98, 157], bend: [[124, EX_EXIT.y, 0], [98, 157, -6], [98, 157, -68]] },
+        { at: [89, 114], bend: [[124, EX_EXIT.y, 97], [90, 118, 88], [89, 114, 6]] },
+        { at: [98, 157], bend: [[126, EX_EXIT.y, -4], [99, 158, -18], [98, 157, -78]] },
         { at: [107, EX_EXIT.y], bend: [[92, EX_EXIT.y, -101], [107, EX_EXIT.y, -114], [107, EX_EXIT.y, -138]] },
       ];
       const tubes = [], flanges = [], foil = [];
@@ -512,12 +512,12 @@ export function buildV6() {
       tubes.push(pipe(route([[[...HEAD_PIPE, zc + 14], [...HEAD_PIPE, zc - 26]]]), { r: (u) => 27.4 - 3.4 * u * u * (3 - 2 * u), wall: 1.8, side: [0, 1, 0] }));
       // One more layer of foil wraps the straight runs into a single body that swells towards the collector.
       const lerp = (u, stops) => { const i = Math.max(1, stops.findIndex(([q]) => q >= u)), [a, x] = stops[i - 1], [b, y] = stops[i], q = Math.min(1, Math.max(0, (u - a) / (b - a))); return x + (y - x) * q * q * (3 - 2 * q); };
-      const Z0 = 34, Z1 = zc - 19, N = 44, up = 1 / Math.hypot(9, 43);
-      const lift = (u) => lerp(u, [[0, -44], [0.12, -44], [0.42, -22], [0.52, -22], [0.72, 0], [1, 0]]); // middle of the bundle, measured from the second pipe
-      const wide = (u) => lerp(u, [[0, 0], [0.12, 0], [0.42, 22], [0.52, 22], [0.72, 41], [0.98, 0], [1, 0]]);
+      const Z0 = 56, Z1 = zc - 19, N = 44, up = 1 / Math.hypot(9, 43);
+      const lift = (u) => lerp(u, [[0, -44], [0.1, -44], [0.36, -21], [0.5, -21], [0.7, 0], [1, 0]]); // middle of the bundle, measured from the second pipe
+      const wide = (u) => lerp(u, [[0, 0], [0.1, 3], [0.36, 23], [0.5, 23], [0.7, 42], [0.98, 0], [1, 0]]);
       const gather = Array.from({ length: N + 1 }, (_, k) => { const u = k / N, l = lift(u) * up; return vec(HEAD_PIPE[0] + 9 * l + 4 * Math.sin(Math.PI * u), HEAD_PIPE[1] + 43 * l, Z0 + (Z1 - Z0) * u); });
       foil.push(pipe(gather, {
-        r: (u) => 23.6 + 4.6 * Math.min(1, u * 5) ** 0.7 + 1.6 * Math.sin(Math.PI * u) - 0.8 * u, wall: 0.8, seg: 84,
+        r: (u) => 23.6 + 4.6 * Math.min(1, u * 5) ** 0.7 + 2 * Math.sin(Math.PI * u) - 0.8 * u, wall: 0.8, seg: 84,
         side: [9, 43, 0], spread: wide, skin: foilSkin(5),
       }));
       const band = barZ(28, zc - 25, zc - 17, { hole: 23.8, chamfer: 1.4, seg: 64 }).translate(...HEAD_PIPE, 0);
@@ -535,12 +535,12 @@ export function buildV6() {
     const g = part('plenum', vec(0, 420, 0));
     const L = 151, ZM = 5, YM = 284, bow = (v, e) => Math.sign(v) * Math.abs(v) ** e;
     const taper = (z) => 0.5 + (z - ZM) / (2 * L); // 0 at the rear, 1 at the front, which stands higher
-    const size = (z) => [98 + 7 * taper(z), 72 + 46 * taper(z), 31];
+    const size = (z) => [100 + 7 * taper(z), 100 + 40 * taper(z), 31];
     add(g, vessel((d) => (i, j) => {
       const th = (i - 0.5) * Math.PI, z = (L - d) * bow(Math.sin(th), 0.5), k = Math.abs(Math.cos(th)) ** 0.5;
       const [w, h, b] = size(ZM + z), a = j * TAU, sin = Math.sin(a);
       // Gentle swells between the cylinders, as moulded lids have.
-      const swell = 1 + 0.018 * Math.cos((z * TAU) / V6.boreSpacing);
+      const swell = 1 + 0.014 * Math.cos((z * TAU) / V6.boreSpacing);
       return [(w - d) * k * swell * bow(Math.cos(a), 0.92), YM + (sin > 0 ? (h - d) * swell : b - d) * k * bow(sin, 0.92), ZM + z];
     }, 3, 56, 72), M.carbon, 'plenum');
     const edge = (o) => Array.from({ length: 96 }, (_, i) => {
@@ -635,10 +635,10 @@ export function buildV6() {
     const g = part('oilPumps', vec(0, -60, -60));
     const mid = TURBO.compressorRear - TURBO.gap / 2 - 1, [tx, ty] = TURBO.axis;
     add(g, merge([
-      pipe(route([[[tx, ty - 58, mid], [tx, ty - 100, mid], [30, 40, mid + 40], [44, 0, -230]], [[44, 0, -230], [52, -26, -200], [56, -38, -184], [56, -40, -160]]], 20), { r: 8.5, wall: 1.6, seg: 28 }),
-      pipe(route([[[tx, ty + 54, mid], [tx, ty + 78, mid], [40, ty + 70, mid + 4], [70, ty + 20, mid + 6]], [[70, ty + 20, mid + 6], [100, 130, mid + 10], [98, 40, -250], [76, -14, -200]], [[76, -14, -200], [70, -26, -184], [70, -30, -176], [70, -30, -160]]], 20), { r: 5, wall: 1.2, seg: 22 }),
+      pipe(route([[[tx, ty - 58, mid], [tx, ty - 105, mid], [24, 44, mid + 6], [42, 8, -232]], [[42, 8, -232], [52, -14, -212], [56, -38, -184], [56, -40, -160]]], 20), { r: 8.5, wall: 1.6, seg: 28 }),
+      pipe(route([[[tx, ty + 54, mid], [tx, ty + 78, mid], [-44, ty + 78, mid], [-84, ty + 40, mid]], [[-84, ty + 40, mid], [-128, 176, mid], [-122, 40, mid + 6], [-76, -14, -200]], [[-76, -14, -200], [-70, -26, -184], [-70, -30, -176], [-70, -30, -160]]], 20), { r: 5, wall: 1.2, seg: 22 }),
     ]), M.hose, 'turboOil');
-    add(g, merge([[56, -40, 11], [70, -30, 7.6]].map(([x, y, r]) => new THREE.CylinderGeometry(r, r, 9, 6).rotateX(Math.PI / 2).translate(x, y, -166))), M.fitting);
+    add(g, merge([[56, -40, 11], [-70, -30, 7.6]].map(([x, y, r]) => new THREE.CylinderGeometry(r, r, 9, 6).rotateX(Math.PI / 2).translate(x, y, -166))), M.fitting);
   }
   // Front electrics: a junction box in the V with a cable to every cam sensor.
   {
@@ -720,29 +720,32 @@ export function buildV6() {
     barZ(3.6, z - 6, z + 6, { seg: 24 }).translate(r + 5, 0, 0)]);
   {
     const g = part('compressorHousing', vec(0, 60, 230));
-    const cz = ZC + 6, big = 25;
+    // The outlet leaves upwards to the left and arches over the throttle on its way to the coolers.
+    const cz = ZC + 6, big = 25, OUT = 60 * RAD, ox = TX + 91 * Math.cos(OUT), oy = TY + 91 * Math.sin(OUT);
+    const arch = route([[[ox + 1.7, oy - 1, cz], [ox - 40, oy + 23.1, cz], [ox - 78, 319, cz], [-72, 319, cz - 4]], [[-72, 319, cz - 4], [-112, 319, cz - 8], [-150, 312, cz - 16], [-186, 291, cz - 20]]], 26);
+    const tip = arch.at(-1), away = tip.clone().sub(arch.at(-3)).normalize();
     const contour = [];
     for (let i = 0; i <= 16; i++) { const f = (i / 16) * (Math.PI / 2); contour.push([36.6 + (53 - 36.6) * (1 - Math.cos(f)), ZC + 10.2 + 22.5 * (1 - Math.sin(f))]); }
     const body = lathe([...contour, [68, ZC + 10.2], [68, ZC + 15], [57, ZC + 18], [47, ZC + 27], [44, ZC + 33], [44, ZC + 46], [40.5, ZC + 46], [38, ZC + 38], contour[0]], 120);
     const plate = lathe([[9, ZC - 1.2], [68, ZC - 1.2], [72, ZC - 3], [72, ZC - 9], [46, ZC - 11], [9, ZC - 11], [9, ZC - 1.2]], 120);
-    const list = [at(alongZ(body)), at(alongZ(plate)), at(scroll({ from: Math.PI / 2 + 0.12, sweep: TAU - 0.12, inner: 66, r0: 7, r1: big, z: cz, wall: 2.6 }))];
-    list.push(pipe(route([[[TX + 1, TY + 66 + big, cz], [TX - 178, TY + 66 + big, cz]]]), { r: big, wall: 2.6 }));
+    const list = [at(alongZ(body)), at(alongZ(plate)), at(scroll({ from: OUT + 0.12, sweep: TAU - 0.12, inner: 66, r0: 7, r1: big, z: cz, wall: 2.6 }))];
+    list.push(pipe(arch, { r: big, wall: 2.6 }));
     add(g, merge(list), M.cast, 'compressorHousing');
     add(g, at(band(44, ZC + 42)), M.steel);
-    const mouthAt = (a, b, r, wall) => pipe(route([[[TX - a, TY + 66 + big, cz], [TX - b, TY + 66 + big, cz]]]), { r, wall });
+    const mouthAt = (a, b, r, wall) => pipe(route([[tip.clone().addScaledVector(away, a - 178).toArray(), tip.clone().addScaledVector(away, b - 178).toArray()]]), { r, wall });
     add(g, merge([mouthAt(171, 176, big + 5, 1.6), mouthAt(191, 196, big + 5, 1.6)]), M.steel);
     add(g, mouthAt(166, 202, big + 3.4, 3.2), M.rubber);
-    // The inlet duct comes down behind the plenum, flat and wide, and turns round into the wheel.
+    // The inlet duct comes down behind the plenum, flat and wide, dips into the V and turns round into the wheel.
     const e = part('compressorInlet', vec(0, 200, 120));
-    const zd = -181, duct = route([[[TX, TY, ZC + 42], [TX, TY, zd + 4], [TX, TY + 14, zd], [TX, TY + 62, zd]], [[TX, TY + 62, zd], [TX, TY + 205, zd]]], 40);
-    const flat = (u) => { const q = Math.min(1, u / 0.5); return q * q * (3 - 2 * q); }, bendEnd = 40 / 44;
-    add(e, pipe(duct, { r: (u) => 42 - 19 * flat(u / bendEnd), spread: (u) => 38 * flat(u / bendEnd), wall: 2, side: [1, 0, 0], seg: 64 }), M.carbon);
-    add(e, pipe(duct.slice(-2), { r: 26, spread: () => 38, wall: 4, side: [1, 0, 0], seg: 64 }), M.carbon);
+    const zd = -178, duct = route([[[TX, TY, ZC + 42], [TX, TY, zd + 14], [TX, TY + 12, zd + 9], [TX, TY + 66, zd]], [[TX, TY + 66, zd], [TX, TY + 110, zd - 0.5], [TX, TY + 150, zd], [TX, TY + 236, zd]]], 40);
+    const flat = (u) => { const q = Math.min(1, u / 0.5); return q * q * (3 - 2 * q); }, bendEnd = 0.5;
+    add(e, pipe(duct, { r: (u) => 42 - 22 * flat(u / bendEnd), spread: (u) => 44 * flat(u / bendEnd), wall: 2, side: [1, 0, 0], seg: 64 }), M.carbon);
+    add(e, pipe(duct.slice(-2), { r: 23, spread: () => 44, wall: 4, side: [1, 0, 0], seg: 64 }), M.carbon);
   }
   {
     const g = part('bearingHousing', vec(0, 0, 40));
     const z0 = ZT + 9, z1 = ZC - 11.5;
-    add(g, at(alongZ(lathe([[8.2, z0], [58, z0], [58, z0 + 5], [40, z0 + 8], [31, z0 + 20], [30, z1 - 22], [34, z1 - 12], [46, z1 - 6], [46, z1], [8.2, z1], [8.2, z0]], 96))), M.castIron);
+    add(g, at(alongZ(lathe([[8.2, z0], [58, z0], [58, z0 + 5], [40, z0 + 8], [31, z0 + 14], [30, z1 - 16], [34, z1 - 11], [46, z1 - 6], [46, z1], [8.2, z1], [8.2, z0]], 96))), M.castIron);
     const mid = (z0 + z1) / 2;
     add(g, merge([
       at(new THREE.CylinderGeometry(9, 11, 22, 36).translate(0, 36, mid)), at(new THREE.CylinderGeometry(13, 11, 26, 36).translate(0, -38, mid)),
@@ -750,7 +753,9 @@ export function buildV6() {
     add(g, merge([at(hex(8, 46, 55).translate(0, 0, mid)), at(hex(11, -60, -50).translate(0, 0, mid))]), M.steel);
     add(g, merge([at(band(58, z0 + 2)), at(band(46, z1 - 1))]), M.steel);
   }
-  const mouth = 23;
+  // Both halves of the volute swirl the same way, so one bank enters at the top and the other at the bottom, each from its own side.
+  const mouth = 23, ENTRY = { right: 60 * RAD, left: 240 * RAD };
+  const entry = (bank, back) => { const a = ENTRY[bank]; return [TX + 83 * Math.cos(a) + back * Math.sin(a), TY + 83 * Math.sin(a) - back * Math.cos(a), ZT - 6]; };
   {
     const g = part('turbineHousing', vec(0, 0, -260));
     const cz = ZT - 6;
@@ -759,27 +764,27 @@ export function buildV6() {
     const body = lathe([...contour, [62, ZT - 12.8], [62, ZT - 18], [53, ZT - 22], [46, ZT - 34], [45, ZT - 58], [50, ZT - 58], [50, ZT - 63], [41, ZT - 63], [39.5, ZT - 46], contour[0]], 120);
     const plate = lathe([[49.5, ZT + 3], [62, ZT + 0.6], [62, ZT + 9], [58.2, ZT + 9], [49.5, ZT + 9], [49.5, ZT + 3]], 120);
     const list = [at(alongZ(body)), at(alongZ(plate))];
-    for (const from of [0, Math.PI]) list.push(at(scroll({ from, sweep: Math.PI - 0.1, inner: 60, r0: mouth, r1: 7, z: cz, wall: 3 })));
-    for (const k of [-1, 1]) list.push(pipe(route([[[TX + k * 83, TY, cz], [TX + k * 83, TY - k * 20, cz]]]), { r: mouth, wall: 3 }));
+    for (const from of Object.values(ENTRY)) list.push(at(scroll({ from, sweep: Math.PI - 0.1, inner: 60, r0: mouth, r1: 7, z: cz, wall: 3 })));
+    for (const bank of ['right', 'left']) list.push(pipe(route([[entry(bank, 0), entry(bank, 20)]]), { r: mouth, wall: 3 }));
     add(g, merge(list), M.castIron, 'turbineHousing');
   }
   // Pipes from each bank's collector into its half of the volute.
   const cz = ZT - 6;
   {
     const tail = part('tailpipe', vec(0, 0, -400));
-    add(tail, at(pipe(route([[[0, 0, ZT - 63], [0, 0, ZT - 110]], [[0, 0, ZT - 110], [0, 0, ZT - 190]]]), { r: (u) => 45 + 11 * Math.min(1, u * 2.2), wall: 1.6, side: [1, 0, 0], seg: 64 })), M.inconel, 'tailpipe');
+    add(tail, at(pipe(route([[[0, 0, ZT - 63], [0, 0, ZT - 100]], [[0, 0, ZT - 100], [0, 0, ZT - 137]]]), { r: (u) => 45 + 11 * Math.min(1, u * 2.2), wall: 1.6, side: [1, 0, 0], seg: 64 })), M.inconel, 'tailpipe');
     add(tail, at(band(50, ZT - 61)), M.steel);
     for (const bank of ['right', 'left']) {
       const k = bank === 'right' ? 1 : -1;
       const g = part('exhaustHeaders', vec(k * 110, -40, -150));
       const [x, y, z] = toEngine(bank, [...HEAD_PIPE, -222 - k * V6.rodOffset]);
-      const end = [TX + k * 83, TY - k * 19, cz];
+      const end = entry(bank, 19), near = entry(bank, 82);
       const legs = k > 0
-        ? [[[x, y, z], [x, y, z - 95], [end[0] + 14, end[1] - 120, cz], end]]
-        : [[[x, y, z], [x, y, z - 70], [x - 2, y + 40, cz - 4], [x + 2, TY, cz]], [[x + 2, TY, cz], [x + 6, TY + 84, cz], [end[0], TY + 100, cz], end]];
+        ? [[[x, y, z], [x, y, cz - 2], [x + 5, y + 66, cz], [x, y + 112, cz]], [[x, y + 112, cz], [x - 5, y + 158, cz], near, end]]
+        : [[[x, y, z], [x, y, cz - 2], [x - 6, y + 48, cz], [x + 6, y + 82, cz]], [[x + 6, y + 82, cz], [x + 20, y + 122, cz], near, end]];
       const pts = route(legs, 40);
       add(g, pipe(pts, { r: 23.6, wall: 1.7, side: [0, 1, 0.01], seg: 48 }), M.inconel, `secondary:${bank}`);
-      add(g, pipe(pts.slice(1, -5).filter((_, i) => i % 2 === 0), { r: 25.4, wall: 0.7, side: [0, 1, 0.01], seg: 64, skin: foilSkin(7 + k) }), M.foil, `foil:${bank}`);
+      add(g, pipe(pts.slice(1, -9).filter((_, i) => i % 2 === 0), { r: 25.4, wall: 0.7, side: [0, 1, 0.01], seg: 64, skin: foilSkin(7 + k) }), M.foil, `foil:${bank}`);
 
       // One lambda sensor per bank, just behind the collector.
       const p0 = pts[7], aim = new THREE.Quaternion().setFromUnitVectors(vec(0, 1, 0), vec(k * 0.96, 0.28, 0).normalize()), sit = (geo) => geo.applyQuaternion(aim).translate(p0.x, p0.y, p0.z);
@@ -789,14 +794,13 @@ export function buildV6() {
 
       // Wastegate on this bank: a poppet valve that lets gas bypass the turbine.
       const w = part('wastegates', vec(k * 150, 30, -260));
-      const tap = pts[Math.round(pts.length * (k > 0 ? 0.72 : 0.42))];
-      const seat = vec(TX + k * 128, k > 0 ? TY - 58 : TY + 6, ZT - 84);
-      const join = vec(TX + k * 47, TY - (k > 0 ? 12 : -6), ZT - 142);
+      const tap = pts.find((p) => p.y > (k > 0 ? 82 : 122)), gate = wastegate(k), seat = vec(...gate.seat);
+      const join = vec(TX + k * 46, TY - k * 18, ZT - 112);
       add(w, merge([
-        pipe(route([[tap.toArray(), [tap.x, tap.y, tap.z - 40], [seat.x, seat.y - 12, seat.z + 34], [seat.x, seat.y, seat.z]]], 24), { r: 13, wall: 1.5, side: [0, 1, 0] }),
-        pipe(route([[seat.toArray(), [seat.x, seat.y, seat.z - 26], [join.x + k * 34, join.y, join.z + 14], join.toArray()]], 24), { r: 13, wall: 1.5, side: [0, 1, 0] }),
+        pipe(route([[tap.toArray(), [tap.x - k * 4, tap.y, tap.z - 34], [seat.x, seat.y - 4, seat.z + 36], [seat.x, seat.y, seat.z]]], 24), { r: 13, wall: 1.5, side: [0, 1, 0] }),
+        pipe(route([[seat.toArray(), [seat.x, seat.y, seat.z - 26], [join.x + k * 32, join.y - k * 10, join.z + 10], join.toArray()]], 24), { r: 13, wall: 1.5, side: [0, 1, 0] }),
       ]), M.inconel);
-      const up = new THREE.Quaternion().setFromUnitVectors(vec(0, 1, 0), vec(k * 0.8, k > 0 ? -0.6 : 0.6, 0).normalize());
+      const up = new THREE.Quaternion().setFromUnitVectors(vec(0, 1, 0), vec(...gate.dir));
       const can = (geo) => geo.applyQuaternion(up).translate(seat.x, seat.y, seat.z);
       add(w, can(lathe([[0, -17], [15, -17], [18, -10], [18, 16], [23, 18], [23, 22], [0, 22]], 64)), M.castIron);
       const fins = [[0, 22]];

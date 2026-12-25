@@ -6,8 +6,8 @@ const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d
 const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
 const all = { x: 0, y: 0, width: 1600, height: 900 };
 for (const [name, query, clip] of [
-  ['engine', '?deg=60&clean=1&view=hero', { x: 170, y: 110, width: 1180, height: 790 }],
-  ['section', '?deg=70&clean=1&cut=across', { x: 0, y: 60, width: 1600, height: 840 }],
+  ['engine', '?deg=60&clean=1&view=hero', { x: 150, y: 84, width: 1218, height: 816 }],
+  ['section', '?deg=70&clean=1&cut=across', { x: 0, y: 30, width: 1600, height: 840 }],
   ['turbo', '?deg=60&clean=1&flame=0&view=turbo', all],
   ['parts', '?deg=60&clean=1&explode=1', { x: 180, y: 90, width: 1190, height: 810 }],
   ['app', '?deg=60&lang=en&part=exhaustHeaders', all],

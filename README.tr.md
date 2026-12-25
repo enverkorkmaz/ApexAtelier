@@ -39,7 +39,7 @@ Sonra http://127.0.0.1:5328 adresini aç. Sürükleyince döner, tekerlekle yakl
 - **Hesaplandı**: bu sınırlardan çıkar, örneğin 53,05 mm strok.
 - **Temsili**: bizim makul seçimimiz. Takımlar gerçek tasarımlarını gizli tutar.
 
-Motor araca kuralların söylediği noktalardan bağlanır: şasiye altı, vites kutusuna dört saplama, iki yüz arası 480 mm. Turbonun yeri bizim seçimimizdir. Kurallar turboyu ayrıca bir hacmin içinde tutar, ama FIA bu hacmi yalnız takımlara ve motor üreticilerine açık CAD verisi olarak yayımlıyor; o dosyayı görmedik, bu yüzden turbo ona göre denetlenmedi.
+Motor araca kuralların söylediği noktalardan bağlanır: şasiye altı, vites kutusuna dört saplama, iki yüz arası 480 mm. Turbo bloğun hemen arkasında, burnu V'nin içinde durur; FIA'nın kendi çiziminde olduğu gibi her sıranın egzozu ona kendi yanından girer. Tam yeri bizim seçimimizdir. Kurallar turboyu ayrıca bir hacmin içinde tutar, ama FIA bu hacmi yalnız takımlara ve motor üreticilerine açık CAD verisi olarak yayımlıyor; o dosyayı görmedik, bu yüzden turbo ona göre denetlenmedi.
 
 Hareket bu ölçüler için kesindir. Silindirler 90° V6'ya uygun olarak 1-5-2-6-3-4 sırasıyla, 150° ve 90° aralıklarla ateşlenir. Turbo devri, krank devrinin sabit 12 katı olarak gösterilir. Alevin zamanlaması temsili, görünüşü anlatım amaçlıdır; bu bir yanma simülasyonu değildir.
 
@@ -49,7 +49,7 @@ Hareket bu ölçüler için kesindir. Silindirler 90° V6'ya uygun olarak 1-5-2-
 |---|---|---|
 | 1 | Parça kartlarıyla çalışan tek silindir | Bitti |
 | 2 | Tam V6: blok, kafalar, eksantrikler, turbo, egzoz, kesitler | Bitti |
-| 2.5 | Daha gerçekçi görüntü. WebGPU denendi, az fark etti. Motorun dışı artık gerçek motor fotoğraflarına ve FIA bağlantı noktalarına göre: üçgen yan çerçeveler, ince eksantrik kapakları, tek demet halinde folyo sarılı egzoz, yuvarlak hava haznesi, ön kapak, motorun hemen arkasında turbo ve çevresindeki borular, kablolar, sensörler. Pompaların içi de çizildi, hareketlerini kranktan dişlilerle alıyorlar | Sürüyor |
+| 2.5 | Daha gerçekçi görüntü. WebGPU denendi, az fark etti. Motorun dışı artık gerçek motor fotoğraflarına ve FIA bağlantı noktalarına göre: üçgen yan çerçeveler, ince eksantrik kapakları, tek demet halinde folyo sarılı egzoz, yuvarlak hava haznesi, ön kapak, bloğun arkasına sokulmuş derli toplu turbo ve çevresindeki borular, kablolar, sensörler. Pompaların içi de çizildi, hareketlerini kranktan dişlilerle alıyorlar | Bitti |
 | 3 | Güç ünitesi: MGU-K, batarya ve soğutma | Planlandı |
 | 4 | Arabanın tamamı | Planlandı |
 | 5 | Atölye: ölçüleri değiştir, sonucu gör | Planlandı |

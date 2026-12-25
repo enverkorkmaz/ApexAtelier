@@ -52,8 +52,8 @@ export const TURBO = Object.freeze({
   axis: Object.freeze([0, 185]), // x, y; parallel to the crankshaft
   compressorDia: 105, compressorLength: 32,
   turbineDia: 95, turbineLength: 37,
-  gap: 100, // rear of the compressor exducer to front of the turbine inducer
-  compressorRear: -262, // z; close behind the block, so the turbine reaches into the gearbox end
+  gap: 64, // rear of the compressor exducer to front of the turbine inducer
+  compressorRear: -234, // z; its nose reaches into the V, the turbine into the gearbox end
   maxRpm: 150000,
   crankRatio: 12, // display only: real turbo speed follows the exhaust gas, not the crank
 });
