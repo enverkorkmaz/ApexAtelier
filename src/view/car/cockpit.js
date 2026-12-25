@@ -4,12 +4,13 @@ import { CAR, LINKS, FUEL_CELL, STEER, place } from '../../core/car.js';
 import { RAD } from '../../core/spec.js';
 import { MATERIALS as M } from '../materials.js';
 import { merge, slab, poly, barZ, hex, aim } from '../shapes.js';
+import { cellHalf } from './body.js';
 import { curve, sheet, solid, bend, deck, other, range, mix, mirrored } from './surface.js';
 
 /** Middle of the steering wheel and how far its column leans back. */
 export const WHEEL = { at: [1012, 0, 566], lean: 22 };
 /** Seat: half sections from the middle outwards. along: X, Z of the middle line, half width, height of the sides. */
-const SEAT = [[1068, 206, 150, 40], [1130, 168, 168, 58], [1230, 128, 186, 92], [1330, 118, 196, 130], [1410, 150, 202, 160], [1480, 236, 206, 176], [1540, 336, 204, 170], [1592, 432, 196, 140], [1632, 512, 176, 90], [1648, 548, 160, 56]];
+const SEAT = [[1068, 206, 150, 40], [1130, 168, 168, 58], [1230, 128, 186, 92], [1330, 118, 196, 130], [1410, 150, 202, 160], [1480, 236, 206, 160], [1540, 336, 204, 136], [1592, 432, 196, 96], [1632, 512, 176, 36], [1642, 536, 160, 14]];
 
 export function* cockpitSteps({ part, add }) {
   yield 'cockpit';
@@ -25,7 +26,7 @@ export function* cockpitSteps({ part, add }) {
   add(seat, sheet(mirrored(lift(9)), 7, { from: [1200, 0, 900] }), M.fabric, 'seatPad');
   // Six belts meet at one buckle.
   const strap = (pts, w = 24) => { const c = curve(pts, 26); return solid(c.map(([x, y, z], i) => { const [a, b] = [c[Math.max(0, i - 1)], c[Math.min(26, i + 1)]], d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], t = new THREE.Vector3(...d).normalize(), s = new THREE.Vector3(0, 1, 0).addScaledVector(t, -t.y).normalize(), n = new THREE.Vector3().crossVectors(t, s); return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([p, q]) => [x + s.x * p * w + n.x * q * 1.2, y + s.y * p * w + n.y * q * 1.2, z + s.z * p * w + n.z * q * 1.2]); })); };
-  const buckle = [1352, 0, 236], half = [strap([[1650, 84, 640], [1600, 82, 560], [1500, 62, 392], [1400, 34, 272], [1362, 14, 242]]), strap([[1424, 176, 180], [1410, 150, 214], [1380, 80, 236], [1358, 20, 238]], 22), strap([[1250, 60, 142], [1290, 40, 184], [1330, 14, 222], [1346, 6, 232]], 16)];
+  const buckle = [1352, 0, 236], half = [strap([[1634, 84, 536], [1606, 83, 512], [1500, 62, 392], [1400, 34, 272], [1362, 14, 242]]), strap([[1424, 176, 180], [1410, 150, 214], [1380, 80, 236], [1358, 20, 238]], 22), strap([[1250, 60, 142], [1290, 40, 184], [1330, 14, 222], [1346, 6, 232]], 16)];
   add(seat, merge(half.flatMap((g) => [g, other(g)])), M.orange, 'belts');
   add(seat, aim(hex(30, -5, 9).toNonIndexed(), place(buckle), [0, 0.8, 0.6]), M.billet, 'buckle');
 
@@ -65,7 +66,7 @@ export function* cockpitSteps({ part, add }) {
   add(ped, deck({ x: [140, 300], inner: () => -118, outer: () => 118, base: () => 250, top: (x) => 260 + (300 - x) * 0.1, n: 6, m: 4 }), M.carbon, 'pedalBase');
 
   // Headrest: one removable piece around the back and both sides of the helmet.
-  const head = part('headrest', vec(0, 0, 760)), bow = curve([[1366, 214, 0], [1440, 216, 0], [1540, 214, 0], [1622, 206, 0], [1672, 160, 0], [1682, 84, 0], [1682, 0, 0]], 40);
+  const head = part('headrest', vec(0, 0, 760)), bow = curve([[1366, 214, 0], [1440, 216, 0], [1530, 214, 0], [1604, 206, 0], [1650, 160, 0], [1660, 84, 0], [1660, 0, 0]], 40);
   add(head, merge([1, -1].map((k) => { const g = solid(bow.map(([x, y], i) => { const [a, b] = [bow[Math.max(0, i - 1)], bow[Math.min(40, i + 1)]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = [(b[1] - a[1]) / l, -(b[0] - a[0]) / l], z1 = 668 + 14 * Math.min(1, (x - 1366) / 160), z0 = 548 + 10 * Math.max(0, (x - 1600) / 80); return curve([[0, z0], [0, z0], [0, z0], [0, z1], [0, z1], [20, z1 + 3], [95, z1], [95, z1], [95, z0], [95, z0], [50, z0], [0, z0]], 28).slice(0, -1).map(([d, z]) => [x + n[0] * d, y + n[1] * d, z]); }), { free: true }); return k > 0 ? g : other(g); })), M.fabric, 'headrest');
 
   // Fuel cell: a rubber bag in a carbon shell, slanted in front to follow the driver's back, with a bay for the oil tank.
@@ -73,7 +74,8 @@ export function* cockpitSteps({ part, add }) {
   const loopAt = (t, s) => { const x0 = a[0] + (d[0] - a[0]) * t, x1 = b[0] + (c[0] - b[0]) * t, z = (q) => a[1] + (mix([d[1]], [c[1]], q)[0] - a[1]) * t; return [x0, x1, z, s]; };
   const bay = (y) => FUEL_CELL.bay * Math.exp(-(((y - 32) / 172) ** 6)); // room in the back wall for the oil tank and the coolant tank beside it
   const ringAt = (t, s) => { const [x0, x1, z] = loopAt(t, s), pts = [], h = H * s; for (const [y, x] of [[-1, 0], [-0.5, 0], [0, 0], [0.5, 0], [1, 0], [1, 0.5], [1, 1]]) pts.push([x0 + (x1 - x0) * x, y * h, z(x)]); for (const y of range(24, (u) => 1 - 2 * u)) pts.push([x1 - bay(y * H) * Math.min(1, s * 1.02), y * h, z(1)]); pts.push([(x0 + x1) / 2, -h, z(0.5)]); return smoothLoop(pts); };
-  const loops = [[0, 0.8], [0.012, 0.86], [0.04, 0.92], [0.1, 0.98], ...range(18, (t) => [0.17 + 0.68 * t, 1]), [0.9, 0.95], [0.95, 0.86], [0.985, 0.76], [1, 0.68]].map((q) => ringAt(...q));
+  // Clear of the cell's wall and of the hoses beside it.
+  const loops = [[0, 0.8], [0.012, 0.86], [0.04, 0.92], [0.1, 0.98], ...range(18, (t) => [0.17 + 0.68 * t, 1]), [0.9, 0.95], [0.95, 0.86], [0.985, 0.76], [1, 0.68]].map((q) => ringAt(...q).map(([x, y, z]) => { const near = Math.max(0, Math.min(1, (x - 1840) / 50)) * Math.max(0, Math.min(1, (z - 430) / 50)), h = Math.max(20, cellHalf(x, Math.max(z, 206)) - 13 - 30 * near); return [x, Math.max(-h, Math.min(h, y)), Math.max(z, 202 + 0.45 * Math.max(0, x - 2000))]; }));
   add(fuel, solid(loops, { free: true }), M.rubber, 'fuelCell');
   add(fuel, merge([barZ(62, 0, 14, { seg: 64 }).rotateX(-Math.PI / 2).translate(...place([1880, 90, 562])), ...range(9, (u) => barZ(4, 12, 19, { seg: 6 }).rotateX(-Math.PI / 2).translate(...place([1880 + 52 * Math.cos(u * 0.9 * 2 * Math.PI), 90 + 52 * Math.sin(u * 0.9 * 2 * Math.PI), 562]))), rod([1880, 90, 574], [1880, 90, 590], 16)]), M.billet, 'fuelHatch');
   add(fuel, merge([rod([2052, 262, 250], [2078, 262, 250], 15), rod([2068, 262, 250], [2075, 262, 250], 19)]), M.fitting, 'fuelCoupling');

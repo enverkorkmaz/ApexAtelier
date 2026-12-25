@@ -130,6 +130,8 @@ is drawn. The road lies at `CAR.ground`.
   wheels, `roadSpeed(rpm, gear)` km/h. The upper shaft turns `FIXED_RATIO` times as fast as the wheels.
 - `LINKS` the ball joints of one side. `lift(axle, travel)` -> `{ low, top, lean }`, the outer joints and the lean of the
   wheel after it moved up by `travel` mm; the arms keep their length.
+- `DIFF` the differential's sizes. `cornerSplit(steer)` -> the share by which the outer rear wheel runs ahead of the
+  differential's case, and the inner one behind it, at a steering angle in degrees.
 - `fuelLitres()` volume of the drawn fuel cell.
 
 ## carParts.js

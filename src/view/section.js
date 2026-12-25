@@ -3,9 +3,12 @@
 import * as THREE from 'three';
 import { MATERIALS as M, cutFace, setClipping } from './materials.js';
 
-const stencil = (side, op) => new THREE.MeshBasicMaterial({
-  side, colorWrite: false, depthWrite: false, depthTest: false,
-  stencilWrite: true, stencilFunc: THREE.AlwaysStencilFunc, stencilFail: op, stencilZFail: op, stencilZPass: op,
+// Counts back faces up and front faces down in one go. three.js gives both faces the same operation, so each renderer's
+// studio turns "increment and wrap" into that pair (see countFaces); nothing else in the app uses it.
+const COUNT = THREE.IncrementWrapStencilOp;
+const counter = () => new THREE.MeshBasicMaterial({
+  side: THREE.DoubleSide, colorWrite: false, depthWrite: false, depthTest: false,
+  stencilWrite: true, stencilFunc: THREE.AlwaysStencilFunc, stencilFail: COUNT, stencilZFail: COUNT, stencilZPass: COUNT,
 });
 // Castings first: whatever sits inside them paints over their cut face.
 const BASE = new Set([M.cast, M.castIron, M.cover, M.carbon, M.foil, M.rubber, M.hose, M.orange, M.laminated, M.fins, M.livery, M.tyre, M.fabric]);
@@ -13,10 +16,8 @@ const BASE = new Set([M.cast, M.castIron, M.cover, M.carbon, M.foil, M.rubber, M
 /** gpu: { clip, toNode, stencil } when the WebGPU renderer clips through a ClippingGroup. */
 export function createSection(root, unit, gpu = null) {
   const plane = new THREE.Plane();
-  const convert = gpu?.stencil ?? ((m) => m);
-  const back = convert(stencil(THREE.BackSide, THREE.IncrementWrapStencilOp));
-  const front = convert(stencil(THREE.FrontSide, THREE.DecrementWrapStencilOp));
-  back.clippingPlanes = front.clippingPlanes = [plane];
+  const count = gpu ? gpu.stencil(counter()) : counter();
+  count.clippingPlanes = [plane];
   const quad = new THREE.PlaneGeometry(2, 2);
   const holder = new THREE.Group();
   (gpu ? gpu.clip.parent : root.parent).add(holder); // the caps lie on the plane, so they stay outside the clipping
@@ -27,22 +28,19 @@ export function createSection(root, unit, gpu = null) {
     mesh.geometry.computeBoundingBox();
     const { min, max } = mesh.geometry.boundingBox;
     const box = Array.from({ length: 8 }, (_, k) => new THREE.Vector3(k & 1 ? max.x : min.x, k & 2 ? max.y : min.y, k & 4 ? max.z : min.z));
-    return { mesh, order: 10 + i * 3, on: false, made: null, box };
+    return { mesh, order: 10 + i * 2, on: false, made: null, box };
   });
   const make = (c) => {
-    const [a, b] = [back, front].map((m, k) => {
-      const s = new THREE.Mesh(c.mesh.geometry, m);
-      s.renderOrder = c.order + k; s.raycast = () => {};
-      s.userData.aid = true;
-      c.mesh.add(s);
-      s.updateWorldMatrix(false, false);
-      return s;
-    });
+    const solid = new THREE.Mesh(c.mesh.geometry, count);
+    solid.renderOrder = c.order; solid.raycast = () => {};
+    solid.userData.aid = true;
+    c.mesh.add(solid);
+    solid.updateWorldMatrix(false, false);
     const own = c.mesh.userData.metal ?? c.mesh.userData.own ?? c.mesh.material;
     const cap = new THREE.Mesh(quad, gpu ? gpu.toNode(cutFace(own)) : cutFace(own));
-    cap.renderOrder = c.order + 2; cap.raycast = () => {};
+    cap.renderOrder = c.order + 1; cap.raycast = () => {};
     holder.add(cap);
-    c.made = [a, b, cap];
+    c.made = [solid, cap];
   };
   let active = false;
   const facingZ = new THREE.Vector3(0, 0, 1), toPlane = new THREE.Matrix4(), at = new THREE.Matrix4();
@@ -93,7 +91,7 @@ export function createSection(root, unit, gpu = null) {
         // The cap only has to cover the part's own slice; full-screen caps are what makes a cut slow.
         // Later caps lie a hair in front, so where solids overlap the last one painted wins.
         if (on) {
-          const cap = c.made[2], [x0, y0, x1, y1] = cut;
+          const cap = c.made[1], [x0, y0, x1, y1] = cut;
           cap.position.set((x0 + x1) / 2, (y0 + y1) / 2, -0.02 * ++layer);
           cap.scale.set((x1 - x0) / 2 + 0.1, (y1 - y0) / 2 + 0.1, 1);
         }

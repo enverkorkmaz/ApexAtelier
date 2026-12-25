@@ -46,6 +46,10 @@ export const gearRatio = (gear) => GEAR_PAIRS[gear - 1][1] / GEAR_PAIRS[gear - 1
 export const totalRatio = (gear) => gearRatio(gear) * FIXED_RATIO;
 /** Road speed in km/h. */
 export const roadSpeed = (rpm, gear) => (rpm / totalRatio(gear) / 60) * Math.PI * (TYRES.rear.dia / 1000) * 3.6;
+/** Differential: teeth of the two side gears and of the four small gears between them, pitch radii, all mm. */
+export const DIFF = Object.freeze({ middle: -12, side: 24, planet: 14, sideR: 24, planetR: 14, plates: 10 });
+/** Share by which the outer wheel turns faster, and the inner one slower, than the differential at a steering angle. */
+export const cornerSplit = (steer) => (Math.tan(steer * RAD) * HUBS.rear[1]) / (CAR.XR - CAR.XF);
 export const finalTip = () => { const m = finalModule(); return m * (GEARBOX.final[1] + 2); };
 export const finalModule = () => (2 * Math.hypot(CAR.XDIF - GEARBOX.crossX, 270 - MAIN[1])) / (GEARBOX.final[0] + GEARBOX.final[1]);
 
@@ -56,13 +60,13 @@ export const LINKS = Object.freeze({
     upper: { in: [[-105, 146, 474], [330, 182, 492]], out: [22, 640, 432] },
     lower: { in: [[-118, 140, 312], [345, 174, 306]], out: [-8, 655, 204] },
     track: { in: [-70, 146, 352], out: [-116, 640, 262] },
-    push: { in: [70, 134, 548], out: [10, 612, 222] },
+    push: { in: [70, 134, 540], out: [10, 612, 222] },
   }),
   rear: Object.freeze({
     upper: { in: [[3020, 124, 372], [3462, 118, 350]], out: [3392, 566, 414] },
-    lower: { in: [[2985, 106, 226], [3440, 112, 214]], out: [3412, 578, 246] },
-    track: { in: [3478, 112, 268], out: [3522, 566, 318] },
-    push: { in: [3080, 112, 425], out: [3372, 540, 262] },
+    lower: { in: [[2985, 150, 226], [3440, 144, 206]], out: [3412, 572, 196] },
+    track: { in: [3478, 126, 268], out: [3522, 566, 318] },
+    push: { in: [3080, 112, 425], out: [3366, 536, 214] },
   }),
 });
 const axisAt = (arm, x) => { const [a, b] = arm.in, t = (x - a[0]) / (b[0] - a[0]); return [a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; };
@@ -152,6 +156,12 @@ export const VOLUMES = Object.freeze({
   rearEndplate: both(front([[345, 250], [345, 425], [535, 700], [535, 880], [575, 880], [575, 675], [375, 375], [375, 250]], XR + 150, XR + 750),
     side([[XR + 160, 575, 700], [XR + 375, 575, 250], [XR + 375, 375, 250]], [XR + 700, 500, 700]), side([[XR + 750, 575, 625], [XR + 625, 575, 250], [XR + 625, 375, 250]], [XR + 300, 500, 700]),
     side([[XR + 450, 425, 250], [XR + 750, 425, 325], [XR + 750, 400, 325]], [XR + 500, 400, 700])),
+  frontStrake: both(boxed([-1125, 450, 75], [-375, 555, 200]), swept),
+  frontDrive: any(boxed([-1025, 0, 60], [-700, 25, 300]), boxed([-1150, 0, 60], [-700, 200, 300])),
+  floorLead: both(boxed([1075, 310, 50], [1225, 600, 150]), ([, y, z]) => z - table([[350, 175], [650, 125], [770, 75]])(y)),
+  bibStay: boxed([425, 0, 0], [625, 35, 275]),
+  rearBrace: boxed([XR + 375, 0, 310], [XR + 625, 375, 350]),
+  rearDrive: boxed([XR + 165, 0, 725], [XR + 630, 25, 1000]),
   rearPylon: seen([[XR, 300], [XR, 450], [XR + 200, 825], [XR + 450, 825], [XDIF + 400, 300]], 50, 110),
 });
 /** How far a point of the car lies outside a volume; the left side is mirrored. */

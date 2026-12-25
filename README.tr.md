@@ -57,7 +57,7 @@ Node.js gerekir. `Start.cmd` dosyasına çift tıkla ya da:
     npm ci
     npm run dev
 
-Sonra http://127.0.0.1:5328 adresini aç. Model tarayıcıda kurulur; burada ilk açılış on, sonrakiler altı saniye sürdü: iş ilerledikçe beş kırmızı ışık yanar, sönünce motor çalışır. Sürükleyince döner, tekerlekle yaklaşır, tıklayınca parçayı anlatır. Boşluk tuşu durdurur, ok tuşları krankı iki derece çevirir, Escape kartı kapatır.
+Sonra http://127.0.0.1:5328 adresini aç. Model tarayıcıda kurulur; burada ilk açılış dokuz, sonrakiler beş saniye sürdü: iş ilerledikçe beş kırmızı ışık yanar, sönünce motor çalışır. Sürükleyince döner, tekerlekle yaklaşır, tıklayınca parçayı anlatır. Boşluk tuşu durdurur, ok tuşları krankı iki derece çevirir, Escape kartı kapatır.
 
 ## Ne kadarı gerçek?
 
@@ -65,7 +65,7 @@ Sonra http://127.0.0.1:5328 adresini aç. Model tarayıcıda kurulur; burada ilk
 - **Hesaplandı**: bu sınırlardan çıkar, örneğin 53,05 mm strok.
 - **Temsili**: bizim makul seçimimiz. Takımlar gerçek tasarımlarını gizli tutar.
 
-Dış gövde bizim çizimimizdir. Kurallar her parçaya içinde kalması gereken bir alan verir. Bir test; burnun, yaşam hücresinin, yan bölmelerin, motor kapağının, tabanın, kanatların, aynaların, arka çarpışma yapısının ve egzoz çıkışının çizilen bütün yüzeylerini bu alana göre ölçer. Kurallarda eğriler, boşluklar, yükler ve çarpışma testleri gibi daha pek çok şart vardır. Onlar denetlenmedi, yani bu yarışa uygun bir araba değildir. Dingil mesafesi, dişliler, miller, frenler ve tekerlek göbekleri kartlarında yazan sınırlara uyar. Lastik ölçüleri bir takımın yayımladığı ölçülerdir. Halo herkes için aynı standart parçadır ama çizimi açık değildir; bizimki görünüşüne göre çizildi. Küçük yarıklar ve kanatçıklar, fren boruları, kabloların çoğu ve diferansiyelin içi çizilmedi. Hava akışı, yol tutuş ve tur zamanı hesaplanmaz.
+Dış gövde bizim çizimimizdir. Kurallar her parçaya içinde kalması gereken bir alan verir. Bir test; burnun, yaşam hücresinin, yan bölmelerin, motor kapağının, tabanın, kanatların, aynaların, arka çarpışma yapısının ve egzoz çıkışının çizilen bütün yüzeylerini bu alana göre ölçer. Kurallarda eğriler, boşluklar, yükler ve çarpışma testleri gibi daha pek çok şart vardır. Onlar denetlenmedi, yani bu yarışa uygun bir araba değildir. Dingil mesafesi, dişliler, miller, frenler ve tekerlek göbekleri kartlarında yazan sınırlara uyar. Lastik ölçüleri bir takımın yayımladığı ölçülerdir. Halo herkes için aynı standart parçadır ama çizimi açık değildir; bizimki görünüşüne göre çizildi. Kanatların arkasındaki ince şeritler, tabandaki kanatçıklar, motor kapağındaki solungaçlar ve fren kampanalarındaki kanatçıklar da bizim çizimimizdir. Tabanda yarık yoktur, çünkü kurallar tabanın deliksiz tek parça olmasını ister. FIA'nın taban için zorunlu tuttuğu küçük bir kanatçık eksiktir: biçimi yalnız görmediğimiz bir CAD dosyasında yayımlanıyor. Fren borularının ve kabloların yolunu biz seçtik. Hava akışı, yol tutuş ve tur zamanı hesaplanmaz.
 
 Motor araca kuralların söylediği noktalardan bağlanır: şasiye altı, vites kutusuna dört saplama, iki yüz arası 480 mm. Turbo bloğun hemen arkasında, burnu V'nin içinde durur; FIA'nın kendi çiziminde olduğu gibi her sıranın egzozu ona kendi yanından girer. Tam yeri bizim seçimimizdir. Kurallar turboyu ayrıca bir hacmin içinde tutar, ama FIA bu hacmi yalnız takımlara ve motor üreticilerine açık CAD verisi olarak yayımlıyor; o dosyayı görmedik, bu yüzden turbo ona göre denetlenmedi.
 
@@ -84,8 +84,10 @@ Hareket bu ölçüler için kesindir. Silindirler 90° V6'ya uygun olarak 1-5-2-
 | 2.5 | Daha gerçekçi görüntü. WebGPU denendi, az fark etti. Motorun dışı artık gerçek motor fotoğraflarına ve FIA bağlantı noktalarına göre: üçgen yan çerçeveler, ince eksantrik kapakları, tek demet halinde folyo sarılı egzoz, yuvarlak hava haznesi, ön kapak, bloğun arkasına sokulmuş derli toplu turbo ve çevresindeki borular, kablolar, sensörler. Pompaların içi de çizildi, hareketlerini kranktan dişlilerle alıyorlar | Bitti |
 | 3 | Güç ünitesi: MGU-K, batarya ve radyatörleri, yağ soğutucuları, depoları, pompaları, borularıyla soğutma | Bitti |
 | 4 | Arabanın tamamı: yaşam hücresi, kokpit, vites kutusu, tekerlekler, frenler, süspansiyon, direksiyon, taban, kanatlar ve dış gövde; vites değiştirme, direksiyon, kesit ve parçalamayla | Bitti |
+| 4.5 | Küçük parçalar: diferansiyelin içi, fren boruları ve hortumları, kablolar ve sensörler, küçük kanatçıklar ve solungaçlar. Daha hızlı çizim, kesit ve açılış | Bitti |
 | 5 | Atölye: ölçüleri değiştir, sonucu gör | Planlandı |
 | 6 | İkinci araç | Planlandı |
+| 7 | Kural denetimi: dış gövdeyi FIA'nın eğri ve boşluk şartlarına göre sına, yük ve çarpışma testlerini yaklaşık hesapla | Planlandı |
 
 ## Bilmekte fayda var
 

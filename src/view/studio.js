@@ -74,8 +74,19 @@ export function frameCamera({ renderer, camera }, footer) {
   resize();
 }
 
+/** Lets one draw count a solid's back faces up and its front faces down in the stencil buffer, for section.js. */
+function countFaces(gl) {
+  const both = gl.stencilOp.bind(gl);
+  gl.stencilOp = (a, b, c) => {
+    if (c !== gl.INCR_WRAP) { both(a, b, c); return; }
+    gl.stencilOpSeparate(gl.BACK, gl.INCR_WRAP, gl.INCR_WRAP, gl.INCR_WRAP);
+    gl.stencilOpSeparate(gl.FRONT, gl.DECR_WRAP, gl.DECR_WRAP, gl.DECR_WRAP);
+  };
+}
+
 export function buildStudio(canvas, { still = false, footer = 0 } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: 'high-performance', preserveDrawingBuffer: still });
+  countFaces(renderer.getContext());
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
   renderer.localClippingEnabled = true;

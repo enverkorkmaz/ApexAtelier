@@ -12,6 +12,7 @@ export const STEPS = {
   suspension: ['Aligning the suspension', 'Süspansiyon ayarlanıyor', 4, 'car'],
   gearbox: ['Meshing eight gears', 'Sekiz vites oturtuluyor', 4, 'car'],
   cockpit: ['Fitting the seat', 'Koltuk oturtuluyor', 2, 'car'],
+  lines: ['Running brake pipes and cables', 'Fren boruları ve kablolar döşeniyor', 1, 'car'],
   crank: ['Balancing the crankshaft', 'Krank mili dengeleniyor', 3],
   gears: ['Cutting the gears', 'Dişliler kesiliyor', 2],
   cylinders: ['Boring the cylinders', 'Silindirler işleniyor', 7],

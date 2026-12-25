@@ -19,14 +19,20 @@ export const LIVERY = [
   ['orange', 'max(max(max(min(nose, onNose), min(fin, onFin)), max(min(pod, onPod), tail)), max(front, mirror))'],
   ['white', 'max(min(min(nose + 30., -16. - nose), onNose), max(min(min(fin + 30., -16. - fin), onFin), min(min(pod + 16., -9. - pod), onPod)))'],
 ];
+/** Random values on a grid that repeats every 64 steps. The chip blends between them far faster than a shader could work them out. */
+export const GRAIN = (() => {
+  const n = 64, data = new Uint8Array(n ** 3);
+  let a = 20260;
+  for (let i = 0; i < data.length; i++) { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; data[i] = (t ^ (t >>> 14)) >>> 24; }
+  const g = new THREE.Data3DTexture(data, n, n, n);
+  g.format = THREE.RedFormat; g.unpackAlignment = 1; g.minFilter = g.magFilter = THREE.LinearFilter;
+  g.wrapS = g.wrapT = g.wrapR = THREE.RepeatWrapping; g.needsUpdate = true;
+  return g;
+})();
 const NOISE = /* glsl */ `
 varying vec3 vObj;
-float h31(vec3 p){ p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
-float vnoise(vec3 p){
-  vec3 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
-  return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),
-             mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z);
-}
+uniform sampler3D uGrain;
+float vnoise(vec3 p){ vec3 i = floor(p), f = p - i; return textureLod(uGrain, (i + f*f*(3.-2.*f) + .5) / 64., 0.).r; }
 float detail(vec3 p){
 #if FINISH == 1
   return vnoise(p*1.6)*.6 + vnoise(p*3.7)*.4;                     // cast
@@ -78,6 +84,7 @@ function metal({ color, rough, metalness = 1, finish = 0, bump = 0.05, grime = 0
   m.onBeforeCompile = (s) => {
     s.uniforms.uBump = { value: bump };
     s.uniforms.uGrime = { value: grime };
+    s.uniforms.uGrain = { value: GRAIN };
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vObj;\n#if FINISH == 8\nvarying vec2 vFoil;\n#endif')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvObj = position;\n#if FINISH == 8\nvFoil = uv;\n#endif');

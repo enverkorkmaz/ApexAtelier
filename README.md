@@ -57,7 +57,7 @@ Needs Node.js. Double-click `Start.cmd`, or:
     npm ci
     npm run dev
 
-Open http://127.0.0.1:5328. Drag to rotate, scroll to zoom, click a part to read about it. The model is built in your browser, which took ten seconds here the first time and six after that: five red lights come on as the work advances, and the engine runs when they go out. Space pauses, the arrow keys turn the crank by two degrees, Escape closes the card. English and Turkish.
+Open http://127.0.0.1:5328. Drag to rotate, scroll to zoom, click a part to read about it. The model is built in your browser, which took nine seconds here the first time and five after that: five red lights come on as the work advances, and the engine runs when they go out. Space pauses, the arrow keys turn the crank by two degrees, Escape closes the card. English and Turkish.
 
 ## What is real
 
@@ -67,7 +67,7 @@ Every number on a part card says where it comes from:
 - **Calculated**: follows from those limits, such as the 53.05 mm stroke.
 - **Representative**: our own plausible choice. Teams keep their real designs secret.
 
-The bodywork is our own drawing. The rules give each piece a space it must stay inside, and a test measures every drawn surface of the nose, survival cell, sidepods, engine cover, floor, wings, mirrors, rear crash structure and tailpipe against that space. The rules contain many more demands, on curves, gaps, loads and crash tests for example. Those are not checked, so this is not a legal car. Wheelbase, gears, shafts, brakes and hubs keep to the limits named on their cards. Tyre sizes are the ones a team has published. The halo is a standard part whose drawing is not public; ours follows pictures. Small slots and winglets are left out, and so are the brake pipes, most cables and the inside of the differential. Air flow, grip and lap times are not calculated.
+The bodywork is our own drawing. The rules give each piece a space it must stay inside, and a test measures every drawn surface of the nose, survival cell, sidepods, engine cover, floor, wings, mirrors, rear crash structure and tailpipe against that space. The rules contain many more demands, on curves, gaps, loads and crash tests for example. Those are not checked, so this is not a legal car. Wheelbase, gears, shafts, brakes and hubs keep to the limits named on their cards. Tyre sizes are the ones a team has published. The halo is a standard part whose drawing is not public; ours follows pictures. The gurney strips, floor vanes, cooling gills and the fins on the brake drums are our own drawing too. The floor has no slots, because the rules ask for one piece without holes. One small winglet that the FIA prescribes for the floor is missing: its shape is published only as CAD data we have not seen. Brake pipes and cables follow routes of our own choice. Air flow, grip and lap times are not calculated.
 
 The engine is bolted into the car where the rules say: six studs to the chassis, four to the gearbox, 480 mm between the two faces. The turbo sits close behind the block with its nose in the V, and each bank's exhaust enters it from its own side, as in the FIA's own sketch. Its exact place is our choice. The rules also keep it inside a volume that the FIA publishes only as CAD data for teams and engine makers; we have not seen that file, so the turbo is not checked against it.
 
@@ -86,8 +86,10 @@ The motion is exact for these dimensions. Cam lobes are computed from the path o
 | 2.5 | A more realistic look. WebGPU was tried and helped only a little. The outside now follows photos of real engines and the FIA mounting points: triangular side frames, slim cam covers, one foil-wrapped exhaust bundle, a round plenum, a front cover, a compact turbo tucked in behind the block, and the pipes, cables and sensors around it. The pumps have real insides and are driven by gears from the crank | Done |
 | 3 | The power unit: MGU-K, battery, and cooling with its radiators, oil coolers, tanks, pumps and pipes | Done |
 | 4 | The whole car: survival cell, cockpit, gearbox, wheels, brakes, suspension, steering, floor, wings and bodywork, with gear changes, steering, sections and taking apart | Done |
+| 4.5 | The small parts: the inside of the differential, brake pipes and hoses, cables and sensors, small fins and gills. Faster drawing, cutting and opening | Done |
 | 5 | Workshop: change dimensions and see what happens | Planned |
 | 6 | A second vehicle | Planned |
+| 7 | Rule check: test the bodywork against the FIA's demands on curves and gaps, and estimate the load and crash tests | Planned |
 
 ## Built to change renderer
 
@@ -101,12 +103,12 @@ Frames per second at 1280x720, no cap, playing:
 
 | | GTX 1050 | Intel HD 630 |
 |---|---|---|
-| Whole car | 196 | 40 |
-| Bodywork off | 117 | 30 |
-| Cut down the middle | 71 | 27 |
-| Whole car, new view | 92 | 23 |
-| Cut down the middle, new view | 38 | not measured |
-| Power unit alone | 166 | 27 to 42 |
+| Whole car | 221 | 34 to 45 |
+| Bodywork off | 124 | 26 to 35 |
+| Cut down the middle | 84 | 21 to 29 |
+| Whole car, new view | 88 | 24 |
+| Cut down the middle, new view | 41 | not measured |
+| Power unit alone | 178 | 34 to 44 |
 
 The new view is slower than our target of 50 when the car is cut open. The Intel numbers change from run to run.
 
@@ -124,7 +126,7 @@ A paused engine is not drawn again until something changes, so it leaves the gra
     node tools/docs.mjs       # retakes the pictures on this page
     node tools/look.mjs hero "?deg=60&view=hero"   # saves shots/hero.png
 
-`?model=` is car (the default), unit (the power unit), v6 (the engine alone) or cylinder. `?deg=` freezes the crank. `?cut=` is across, bank or middle, and through, middle or level for the car, with `?at=` in mm. `?view=` accepts hero, front, rear, side, top, nose, cockpit, pod, engine, gearbox, wheel and tail for the car, hero, front, rear, side, top, turbo, header, gears and bank for the V6, hero, front, rear, side, top, battery, motor and cooling for the whole power unit, and hero, front, crown, train, crank and chamber for the cylinder. For the car, `?gear=` is 1 to 8, `?steer=` is in degrees, `?travel=` in mm, `?straight=1` lays the wings flat and `?body=0` takes the bodywork off. `?explode=1`, `?part=rod`, `?housing=0`, `?cooling=0` and `?clean=1` also work.
+`?model=` is car (the default), unit (the power unit), v6 (the engine alone) or cylinder. `?deg=` freezes the crank. `?cut=` is across, bank or middle, and through, middle or level for the car, with `?at=` in mm. `?view=` accepts hero, front, rear, side, top, nose, cockpit, pod, engine, gearbox, differential, wheel, brakeLines, rearBrakes and tail for the car, hero, front, rear, side, top, turbo, header, gears and bank for the V6, hero, front, rear, side, top, battery, motor and cooling for the whole power unit, and hero, front, crown, train, crank and chamber for the cylinder. For the car, `?gear=` is 1 to 8, `?steer=` is in degrees, `?travel=` in mm, `?straight=1` lays the wings flat and `?body=0` takes the bodywork off. `?explode=1`, `?part=rod`, `?housing=0`, `?cooling=0` and `?clean=1` also work.
 
 An [Ancalimon AI Lab](https://github.com/enverkorkmaz/AncalimonAILab) project, under the [MIT License](LICENSE). Not affiliated with Formula 1, the FIA or any team.
 

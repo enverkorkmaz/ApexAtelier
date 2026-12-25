@@ -16,12 +16,25 @@ export const toStencil = (m) => {
   return n;
 };
 
+/** See countFaces in ../studio.js. */
+function countFaces(device) {
+  for (const k of ['createRenderPipeline', 'createRenderPipelineAsync']) {
+    const make = device[k].bind(device);
+    device[k] = (d) => {
+      const s = d.depthStencil;
+      if (s?.stencilBack?.passOp === 'increment-wrap') s.stencilFront = { ...s.stencilBack, failOp: 'decrement-wrap', depthFailOp: 'decrement-wrap', passOp: 'decrement-wrap' };
+      return make(d);
+    };
+  }
+}
+
 export async function buildStudio(canvas, { footer = 0, fx = 'all' } = {}) {
   const on = (k) => fx === 'all' || fx.split(',').includes(k);
   const post = fx !== 'base';
   const renderer = new THREE.WebGPURenderer({ canvas, antialias: !post, stencil: true, powerPreference: 'high-performance' });
   await renderer.init();
   if (!renderer.backend.isWebGPUBackend) throw new Error('WebGPU is not available');
+  countFaces(renderer.backend.device);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = true;
@@ -46,11 +59,11 @@ export async function buildStudio(canvas, { footer = 0, fx = 'all' } = {}) {
   studio.floor.material = new THREE.ShadowNodeMaterial({ opacity: studio.floor.material.opacity, depthWrite: false });
   studio.floor.material.mrtNode = UNTOUCHED;
 
-  // The engine turns slowly on screen, so its shadow is redrawn at most every other frame.
+  // The engine turns slowly on screen, so its shadow is redrawn at most every third frame.
   let tick = 0, asked = true;
   const { shadow } = studio.key;
   shadow.autoUpdate = false;
-  const shadows = () => { asked ||= shadow.needsUpdate; shadow.needsUpdate = asked && tick++ % 2 === 0; if (shadow.needsUpdate) asked = false; };
+  const shadows = () => { asked ||= shadow.needsUpdate; shadow.needsUpdate = asked && tick++ % 3 === 0; if (shadow.needsUpdate) asked = false; };
   if (on('ssr') && post) {
     // Polished floor: the backdrop's own colour plus whatever the screen-space ray finds above it.
     const gloss = new THREE.MeshStandardNodeMaterial({ color: 0x5a5c60, metalness: 1, roughness: 0.16 });

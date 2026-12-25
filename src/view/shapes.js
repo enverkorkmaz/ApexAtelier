@@ -1,23 +1,88 @@
 // Small geometry helpers. All dimensions in mm.
 import * as THREE from 'three';
-import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export const TAU = Math.PI * 2;
+
+// Moving a shape is what building does most. three.js reads and writes every number through several calls; for plain
+// positions and normals this does the same sum directly on the arrays.
+const general = THREE.BufferGeometry.prototype.applyMatrix4, turned = new THREE.Matrix3();
+THREE.BufferGeometry.prototype.applyMatrix4 = function applyMatrix4(matrix) {
+  const { position, normal, tangent } = this.attributes, plain = (a) => !a || (a.isBufferAttribute && a.itemSize === 3 && a.array instanceof Float32Array && !a.normalized);
+  if (!position || tangent || !plain(position) || !plain(normal) || matrix.elements[3] || matrix.elements[7] || matrix.elements[11] || matrix.elements[15] !== 1) return general.call(this, matrix);
+  const p = position.array, [a, b, c, , d, e, f, , g, h, i, , x, y, z] = matrix.elements;
+  for (let k = 0; k < p.length; k += 3) {
+    const u = p[k], v = p[k + 1], w = p[k + 2];
+    p[k] = a * u + d * v + g * w + x; p[k + 1] = b * u + e * v + h * w + y; p[k + 2] = c * u + f * v + i * w + z;
+  }
+  position.needsUpdate = true;
+  if (normal) {
+    const n = normal.array, [A, B, C, D, E, F, G, H, I] = turned.getNormalMatrix(matrix).elements;
+    for (let k = 0; k < n.length; k += 3) {
+      const u = n[k], v = n[k + 1], w = n[k + 2], q = A * u + D * v + G * w, r = B * u + E * v + H * w, s = C * u + F * v + I * w, l = Math.sqrt(q * q + r * r + s * s) || 1;
+      n[k] = q / l; n[k + 1] = r / l; n[k + 2] = s / l;
+    }
+    normal.needsUpdate = true;
+  }
+  if (this.boundingBox !== null) this.computeBoundingBox();
+  if (this.boundingSphere !== null) this.computeBoundingSphere();
+  this._transformed = true;
+  return this;
+};
+/**
+ * Normals for loose triangles (nine numbers each): at a corner, the faces that meet within `angle` of each other share one
+ * normal. Same result as toCreasedNormals of three.js, without its text keys and objects.
+ */
+function creased(p, angle) {
+  const count = p.length / 3, faces = new Float64Array(p.length / 3), next = new Int32Array(count), out = new Float32Array(p.length), limit = Math.cos(angle);
+  for (let i = 0, f = 0; i < p.length; i += 9, f += 3) {
+    const ux = p[i + 6] - p[i + 3], uy = p[i + 7] - p[i + 4], uz = p[i + 8] - p[i + 5], vx = p[i] - p[i + 3], vy = p[i + 1] - p[i + 4], vz = p[i + 2] - p[i + 5];
+    const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = Math.sqrt(x * x + y * y + z * z) || 1;
+    faces[f] = x / l; faces[f + 1] = y / l; faces[f + 2] = z / l;
+  }
+  // Corners in the same hundredth of a millimetre are one place; `next` strings its corners together.
+  let size = 1;
+  while (size < count) size <<= 1;
+  const table = new Int32Array(size * 2).fill(-1), places = new Int32Array(count), last = new Int32Array(count), key = new Int32Array(count * 3), mask = size * 2 - 1;
+  let n = 0;
+  for (let c = 0, i = 0; c < count; c++, i += 3) {
+    const a = (p[i] * 100.00000001) | 0, b = (p[i + 1] * 100.00000001) | 0, d = (p[i + 2] * 100.00000001) | 0;
+    let h = Math.imul(a, 0x9e3779b1) ^ Math.imul(b, 0x85ebca6b) ^ Math.imul(d, 0xc2b2ae35);
+    h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d); h ^= h >>> 13;
+    next[c] = -1;
+    for (let s = h & mask; ; s = (s + 1) & mask) {
+      const q = table[s];
+      if (q < 0) { table[s] = n; key[n * 3] = a; key[n * 3 + 1] = b; key[n * 3 + 2] = d; places[n] = last[n] = c; n++; break; }
+      if (key[q * 3] === a && key[q * 3 + 1] === b && key[q * 3 + 2] === d) { next[last[q]] = c; last[q] = c; break; }
+    }
+  }
+  for (let q = 0; q < n; q++) for (let c = places[q]; c >= 0; c = next[c]) {
+    const f = ((c / 3) | 0) * 3, nx = faces[f], ny = faces[f + 1], nz = faces[f + 2];
+    let x = 0, y = 0, z = 0;
+    for (let o = places[q]; o >= 0; o = next[o]) {
+      const g = ((o / 3) | 0) * 3, a = faces[g], b = faces[g + 1], d = faces[g + 2];
+      if (nx * a + ny * b + nz * d > limit) { x += a; y += b; z += d; }
+    }
+    const l = Math.sqrt(x * x + y * y + z * z) || 1, i = c * 3;
+    out[i] = x / l; out[i + 1] = y / l; out[i + 2] = z / l;
+  }
+  return out;
+}
 /** Hard edges above `angle`, smooth below it. Triangles without area are dropped first. */
 export const smooth = (g, angle = 0.6) => {
-  const p = (g.index ? g.toNonIndexed() : g).attributes.position.array, keep = new Float32Array(p.length);
+  const p = g.attributes.position.array, index = g.index?.array, count = (index ?? p).length / (index ? 1 : 3), keep = new Float32Array(count * 3);
   let n = 0;
-  for (let i = 0; i < p.length; i += 9) {
-    const ux = p[i + 3] - p[i], uy = p[i + 4] - p[i + 1], uz = p[i + 5] - p[i + 2];
-    const vx = p[i + 6] - p[i], vy = p[i + 7] - p[i + 1], vz = p[i + 8] - p[i + 2];
+  for (let i = 0; i < count; i += 3) {
+    const a = (index ? index[i] : i) * 3, b = (index ? index[i + 1] : i + 1) * 3, c = (index ? index[i + 2] : i + 2) * 3;
+    const ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2];
     const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
     if (x * x + y * y + z * z < 1e-14) continue;
-    for (let k = 0; k < 9; k++) keep[n++] = p[i + k];
+    keep[n] = p[a]; keep[n + 1] = p[a + 1]; keep[n + 2] = p[a + 2]; keep[n + 3] = p[b]; keep[n + 4] = p[b + 1]; keep[n + 5] = p[b + 2]; keep[n + 6] = p[c]; keep[n + 7] = p[c + 1]; keep[n + 8] = p[c + 2];
+    n += 9;
   }
-  const clean = new THREE.BufferGeometry();
-  clean.setAttribute('position', new THREE.BufferAttribute(keep.slice(0, n), 3));
-  const out = toCreasedNormals(clean, angle);
-  out.normalizeNormals();
+  const out = new THREE.BufferGeometry(), at = keep.slice(0, n);
+  out.setAttribute('position', new THREE.BufferAttribute(at, 3));
+  out.setAttribute('normal', new THREE.BufferAttribute(creased(at, angle), 3));
   return out;
 };
 export const merge = (list, keep = ['position', 'normal']) =>
@@ -29,21 +94,14 @@ export const merge = (list, keep = ['position', 'normal']) =>
 
 /** Flip a closed solid whose triangles face inward. */
 export const outward = (g) => {
-  const n = g.index ? g.toNonIndexed() : g, p = n.attributes.position;
-  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  const n = g.index ? g.toNonIndexed() : g, p = n.attributes.position.array;
   let volume = 0;
-  for (let i = 0; i < p.count; i += 3) {
-    a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1); c.fromBufferAttribute(p, i + 2);
-    volume += a.dot(b.cross(c));
-  }
+  for (let i = 0; i < p.length; i += 9)
+    volume += p[i] * (p[i + 4] * p[i + 8] - p[i + 5] * p[i + 7]) + p[i + 1] * (p[i + 5] * p[i + 6] - p[i + 3] * p[i + 8]) + p[i + 2] * (p[i + 3] * p[i + 7] - p[i + 4] * p[i + 6]);
   if (volume < 0)
-    for (const attr of Object.values(n.attributes))
-      for (let i = 0; i < attr.count; i += 3)
-        for (let k = 0; k < attr.itemSize; k++) {
-          const t = attr.getComponent(i + 1, k);
-          attr.setComponent(i + 1, k, attr.getComponent(i + 2, k));
-          attr.setComponent(i + 2, k, t);
-        }
+    for (const { array, itemSize: k } of Object.values(n.attributes))
+      for (let i = k; i < array.length; i += 3 * k)
+        for (let c = i; c < i + k; c++) { const t = array[c]; array[c] = array[c + k]; array[c + k] = t; }
   return n;
 };
 
@@ -148,8 +206,8 @@ export const shell = (outer, inner, open = false, uv = null) => {
   }
   while (st.length < (pos.length / 3) * 2) st.push(0, 0);
   g.setAttribute('uv', new THREE.Float32BufferAttribute(st, 2));
-  const out = toCreasedNormals(outward(g), 0.5);
-  out.normalizeNormals();
+  const out = outward(g);
+  out.setAttribute('normal', new THREE.BufferAttribute(creased(out.attributes.position.array, 0.5), 3));
   return out;
 };
 

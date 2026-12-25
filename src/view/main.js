@@ -3,7 +3,8 @@ import { buildStudio } from './studio.js';
 import { buildEngine } from './engine.js';
 import { v6Steps } from './v6.js';
 import { carSteps } from './car/index.js';
-import { compactSteps } from './compact.js';
+import { createPacker } from './compact.js';
+import { watch } from './rig.js';
 import { startLights } from './loading.js';
 import { nearFirst } from './order.js';
 import { createSection } from './section.js';
@@ -43,11 +44,14 @@ const fmt = (v, d = 0) => v.toLocaleString(lang ? 'tr-TR' : 'en-GB', { minimumFr
 
 // 'car' is everything; 'unit' the engine with its electric side; 'v6' the engine alone.
 const MODEL = ['cylinder', 'v6', 'unit'].find((m) => m === query.get('model')) ?? 'car', CAR = MODEL === 'car', WHOLE = MODEL !== 'cylinder', UNIT = MODEL === 'unit' || CAR;
+const packer = createPacker();
+watch.added = packer.take;
 const loading = startLights(lang, query.has('clean'), CAR);
 await loading.step('studio');
 // ?renderer=webgpu is a trial of the newer renderer; ?fx= picks its effects (base, ao, ssr, bloom).
 // Without WebGPU the standard view opens instead.
-const wanted = query.get('renderer') === 'webgpu', able = await navigator.gpu?.requestAdapter().catch(() => null);
+const wanted = query.get('renderer') === 'webgpu', asked = navigator.gpu?.requestAdapter().catch(() => null);
+let able = wanted ? await asked : navigator.gpu; // only a wish for the new view is worth waiting for
 const gpu = wanted && able ? await import('./gpu/studio.js') : null;
 const studio = await (gpu?.buildStudio ?? buildStudio)($('view'), { still: query.has('deg'), footer: query.has('clean') ? 0 : 150, fx: query.get('fx') ?? 'all' });
 const { scene, camera, controls, renderer } = studio;
@@ -61,7 +65,9 @@ if (!gpu) {
 }
 const PARTS = partsFor(MODEL);
 const engine = CAR ? await loading.run(carSteps()) : WHOLE ? await loading.run(v6Steps({ electric: UNIT })) : buildEngine();
-await loading.run(compactSteps(engine.root));
+watch.added = null;
+await loading.step('bolts');
+await packer.finish(engine.root, loading.step);
 const SCALE = CAR ? 0.0022 : WHOLE ? 0.006 : 0.01; // mm to scene units
 engine.root.scale.setScalar(SCALE);
 if (CAR) {
@@ -92,7 +98,7 @@ const inCar = (p) => new THREE.Vector3(...place(p)).multiplyScalar(SCALE).add(en
 const VIEWS = CAR ? Object.fromEntries(Object.entries({
   hero: [[-3650, 3500, 1650], [1430, -40, 300]], front: [[-7000, 0, 900], [0, 0, 330]], side: [[1450, 7900, 700], [1450, 0, 330]], top: [[1450, 60, 8600], [1450, 0, 300]], rear: [[7400, 3500, 2000], [2050, 0, 300]],
   through: [[-700, 2500, 1500], [1900, 0, 330]], level: [[1450, 900, 7600], [1450, 0, 100]], nose: [[-3000, 1700, 900], [-500, 0, 260]], cockpit: [[2500, 900, 2050], [1060, 0, 500]], pod: [[-400, 3300, 1300], [1700, 200, 330]],
-  engine: [[700, 2900, 1700], [2200, 0, 260]], gearbox: [[2500, 1150, 1250], [3120, 0, 210]], wheel: [[-900, 2200, 700], [0, 700, 270]], tail: [[5700, 1800, 1200], [3500, 0, 420]],
+  engine: [[700, 2900, 1700], [2200, 0, 260]], gearbox: [[2500, 1150, 1250], [3120, 0, 210]], wheel: [[-900, 2200, 700], [0, 700, 270]], tail: [[5700, 1800, 1200], [3500, 0, 420]], differential: [[3130, 400, 660], [3330, -10, 262]], brakeLines: [[560, 250, 640], [20, 575, 350]], rearBrakes: [[3960, 160, 560], [3400, 560, 300]],
 }).map(([k, v]) => [k, v.map(inCar)])) : UNIT ? {
   hero: [[10.2, 4.0, 7.6], [0, 0.62, 0]], front: [[0, 2.4, 13], [0, 0.7, 0]], cross: [[2.6, 3.0, 10.4], [0, 0.55, 0.4]], rear: [[-7.6, 4.2, -10.4], [0, 0.8, -0.4]],
   top: [[0.01, 15, 3.4], [0, 0.4, 0]], side: [[14, 1.8, 0.1], [0, 0.75, 0.05]], bank: [[-9.2, 9.4, 5.2], [0.4, 0.4, 0]],
@@ -125,7 +131,7 @@ const HOUSING = WHOLE ? ['block', 'head', 'liner', 'seats', 'crankcase', 'camCov
 // Nobody can see these while the housings are on and together, so they are skipped then. tools/hidden.mjs checks the list.
 const INSIDE = WHOLE ? ['piston', 'rings', 'pistonPin', 'bearings', 'liner', 'seats', 'intakeValves', 'exhaustValves', 'airSprings', 'fingers', 'sparkPlug',
   ...(UNIT ? ['mguGears', 'mguRotor', 'mguStator', 'batteryCells', 'batteryBoards', 'powerElectronics', 'hvSafety', 'dcdc'] : [])] : [];
-const BURIED = CAR ? [...PARTS.map((p) => p.id).filter((id) => !engine.own.includes(id) && !INSIDE.includes(id) && !['radiators', 'ersCoolers', 'chargeCoolers'].includes(id)), 'clutch', 'gears', 'gearChange', 'finalDrive'] : [];
+const BURIED = CAR ? [...PARTS.map((p) => p.id).filter((id) => !engine.own.includes(id) && !INSIDE.includes(id) && !['radiators', 'ersCoolers', 'chargeCoolers'].includes(id)), 'clutch', 'gears', 'gearChange', 'finalDrive', 'differential'] : [];
 // The coolers stand in front of the engine's sides, so they can be put away.
 const COOLING = UNIT ? ['chargeCoolers', 'radiators', 'ersCoolers', 'oilCoolers', 'oilTank', 'coolantTank'] : [];
 const groupsOf = (id) => engine.parts.get(id).map((p) => p.group);
@@ -264,7 +270,9 @@ function drawNumbers(a) {
   write($('speedOut'), `${fmt(rpm / 120 / cyclesPerSecond())}× ${t('slower')}`);
 }
 
-$('look').disabled = !able;
+const offer = () => { $('look').disabled = !able; $('look').textContent = t(able ? 'look' : 'noLook'); };
+offer();
+if (!wanted) Promise.resolve(asked).then((a) => { able = a; offer(); });
 $('look').setAttribute('aria-pressed', !!gpu);
 $('look').onclick = () => { location.search = new URLSearchParams({ model: MODEL, ...(!gpu && { renderer: 'webgpu' }) }); };
 $('lang').onclick = () => { lang = 1 - lang; localStorage.setItem('lang', lang ? 'tr' : 'en'); drawText(); };
@@ -454,7 +462,7 @@ document.addEventListener('visibilitychange', wake);
 const order = nearFirst(renderer, camera, engine.root);
 scene.matrixWorldAutoUpdate = false; // done once below, after posing
 const clock = new THREE.Timer();
-let frames = 0, since = performance.now(), shown = state.explode, drawn = '', first = 0;
+let frames = 0, since = performance.now(), shown = state.explode, drawn = '', cast = '', skipped = 0, first = 0;
 renderer.setAnimationLoop((now) => {
   clock.update(now);
   const dt = Math.min(clock.getDelta(), 0.1);
@@ -477,8 +485,11 @@ renderer.setAnimationLoop((now) => {
   section?.update();
   // Turning the camera does not move a shadow.
   const together = shown === 0 && !section?.active(), closed = $('housing').checked && (together || (CAR && !section.active()));
-  const lit = section ? skipHidden(closed, CAR && together && closed && $('bodywork').checked) : false;
-  if (posed || lit || left > 0) shade.needsUpdate = true;
+  const covered = CAR && together && closed && $('bodywork').checked, lit = section ? skipHidden(closed, covered) : false;
+  // With the car closed the lamp sees nothing of the engine, and turning wheels keep their outline.
+  const outline = covered ? pose.slice(pose.indexOf(' ')) : pose;
+  // A shadow one picture late does not show while the engine merely runs.
+  if (outline !== cast && (++skipped % 2 || !state.playing) || lit || left > 0) { shade.needsUpdate = true; cast = outline; }
   order();
   drawLive(now);
   studio.render();

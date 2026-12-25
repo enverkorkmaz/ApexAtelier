@@ -200,9 +200,9 @@ export function deck({ x: [x0, x1], inner = () => 0, outer, top, base, n = 60, m
   return done();
 }
 /** Streamlined strut between two car points: chord along the car, `thick` high. */
-export function strut(a, b, chord, thick, { n = 6, swell = 0, up = 0 } = {}) {
+export function strut(a, b, chord, thick, { n = 6, swell = 0, up = 0, taper = 0 } = {}) {
   const loop = foil(1, 0, 14).slice(0, -1);
-  return solid(range(n, (u) => { const [X, Y, Z] = mix(a, b, u), k = 1 + swell * (Math.abs(2 * u - 1) ** 4); return loop.map(([s, h]) => [X + (s - 0.4) * chord * k, Y, Z + h * thick * k + up * (0.4 - s) * chord]); }));
+  return solid(range(n, (u) => { const [X, Y, Z] = mix(a, b, u), k = (1 + swell * Math.abs(2 * u - 1) ** 4) * (1 - taper * u); return loop.map(([s, h]) => [X + (s - 0.4) * chord * k, Y, Z + h * thick * k + up * (0.4 - s) * chord]); }));
 }
 /** Smooth tube through car points; `r` may change along it, `flat` squeezes it into an ellipse (sideways, upright). */
 export function bend(pts, r, { n = 60, seg = 24, flat = [1, 1], wall = 0 } = {}) {

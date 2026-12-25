@@ -3,6 +3,9 @@ import * as THREE from 'three';
 
 export const vec = (x, y, z) => new THREE.Vector3(x, y, z);
 
+/** Told about every mesh as it is added; main.js uses it to compact shapes while the next ones are built. */
+export const watch = { added: null };
+
 export function createRig(name) {
   const root = new THREE.Group();
   root.name = name;
@@ -25,6 +28,7 @@ export function createRig(name) {
     m.name = name;
     m.castShadow = m.receiveShadow = true;
     g.add(m);
+    watch.added?.(m);
     return m;
   };
   const place = () => {

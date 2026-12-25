@@ -23,6 +23,7 @@ test('bodywork stays inside the space the rules leave for it', () => {
     sidepod: ['sidepod', 'engineCover'], fairing: ['floor', 'sidepod', 'engineCover'], engineCover: ['engineCover', 'rollHoop', 'tail'], floor: ['floor', 'floorBib', 'floorFoot'], board: ['floorBoard', 'floorFoot'],
     frontWing: ['frontWing'], frontFlaps: ['frontWing'], frontPylons: ['frontPylon', 'bodyFront', 'frontWing'], frontEndplates: ['frontEndplate', 'footplate', 'diveplane', 'frontWing'],
     rearWing: ['rearWing'], rearFlaps: ['rearWing'], rearEndplates: ['rearEndplate', 'rearPylon', 'rearWing', 'tail'], rearWingLights: ['rearEndplate'], mirrorBody: ['mirror'], crashStructure: ['tail'], rearLight: ['tail'], exhaustTail: ['tailpipe'],
+    coverGills: ['engineCover', 'rollHoop', 'tail'], floorVanes: ['floorLead'], bibStay: ['bibStay'], frontWingDrive: ['frontDrive'], frontStrake: ['frontStrake'], rearWingDrive: ['rearDrive'], rearWingRod: ['rearDrive'], rearWingBrace: ['rearBrace'],
   };
   const seen = new Set();
   for (const straight of [0, 1]) {
@@ -113,4 +114,38 @@ test('every part has a card in both languages and every step a line on the loadi
     for (const f of p.facts) { assert.ok(['fia', 'calc', 'rep'].includes(f[3]), p.id); assert.ok(!f[4] || f[3] === 'rep', `${p.id}: a limit belongs to a chosen value`); }
   }
   for (const n of names) assert.ok(STEPS[n], n);
+});
+
+test('the differential lets the outer wheel run ahead by the same share as the inner one stays behind', () => {
+  const spin = (o) => { car.pose(0, { ...o, total: 0 }); const q = () => meshes(['differential']).filter(({ m }) => m.name === 'sideGear').map(({ m }) => m.parent.rotation.x), a = q(), cage = () => meshes(['differential']).find(({ m }) => m.name === 'differentialCross').m.parent.rotation.x, c = cage(); car.pose(0, { ...o, total: 720 }); return { sides: q().map((v, i) => v - a[i]), cage: cage() - c }; };
+  const straight = spin({ steer: 0 }), corner = spin({ steer: 18 });
+  for (const v of straight.sides) assert.ok(Math.abs(v - straight.cage) < 1e-9);
+  assert.ok(Math.abs((corner.sides[0] + corner.sides[1]) / 2 - corner.cage) < 1e-9);
+  assert.ok(Math.abs(Math.abs(corner.sides[0] - corner.sides[1]) / 2 / corner.cage - C.cornerSplit(18)) < 1e-6);
+});
+
+test('brake pipes stay on their arms and hoses reach from arm to caliper in every position', () => {
+  const box = new THREE.Box3(), at = new THREE.Vector3();
+  for (const o of [{}, { travel: 30 }, { travel: -30, steer: 18 }, { travel: 30, steer: -18 }]) {
+    stand(o);
+    const of = (n) => meshes(['brakeLines']).filter(({ m }) => m.name === n).map(({ m }) => m);
+    const inlets = of('caliperInlet'), hoses = of('brakeHose'), pipes = of('brakePipe');
+    assert.equal(hoses.length, 4); assert.equal(inlets.length, 4); assert.equal(pipes.length, 4);
+    for (const h of hoses) {
+      const near = (list) => Math.min(...list.map((m) => { box.setFromObject(m); return box.distanceToPoint(at); }));
+      h.parent.getWorldPosition(at); assert.ok(near(pipes) < 12, `hose leaves its pipe by ${near(pipes).toFixed(1)}`);
+      h.geometry.computeBoundingBox(); at.set(h.geometry.boundingBox.max.x, 0, 0).applyMatrix4(h.matrixWorld); assert.ok(near(inlets) < 3, `hose misses the caliper by ${near(inlets).toFixed(1)}`);
+      assert.ok(h.parent.scale.x > 0.6 && h.parent.scale.x < 1.5, `hose stretched ${h.parent.scale.x.toFixed(2)}`);
+    }
+  }
+});
+
+test('caliper pistons sit in the caliper, and the rear damper clears the tailpipe', () => {
+  stand();
+  const box = new THREE.Box3();
+  for (const { m } of meshes(['brakes'])) if (m.name === 'caliper') { m.geometry.computeBoundingBox(); box.copy(m.geometry.boundingBox); assert.ok(box.min.z > 0 || box.max.z < 0, 'all of it on one side of the axle'); }
+  const tail = meshes(['exhaustTail']).find(({ m }) => m.name === 'exhaustTail').m;
+  let low = Infinity;
+  for (const [X, , Z] of points(tail)) if (X > 3070 && X < 3140) low = Math.min(low, Z);
+  for (const { m } of meshes(['rearSuspension'])) if (m.name === 'damperSpring') assert.ok(new THREE.Box3().setFromObject(m).max.y + 90 < low - 4 || new THREE.Box3().setFromObject(m).max.z > 0);
 });

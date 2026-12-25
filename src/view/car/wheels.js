@@ -3,9 +3,11 @@ import * as THREE from 'three';
 import { CAR, HUBS, LINKS, CAMBER, TYRES, lift, place } from '../../core/car.js';
 import { RAD } from '../../core/spec.js';
 import { MATERIALS as M } from '../materials.js';
-import { TAU, lathe, slab, hex, merge, aim } from '../shapes.js';
-import { curve, strut, bend, solid, range } from './surface.js';
+import { TAU, lathe, slab, hex, merge, aim, smooth } from '../shapes.js';
+import { curve, strut, bend, solid, plate, range } from './surface.js';
 
+/** Share of its section that a suspension arm loses towards the wheel. */
+export const ARM_TAPER = 0.2;
 const v3 = (p) => new THREE.Vector3(...place(p));
 /** Solid of revolution about the axle from [radius, distance outboard] points. */
 const spun = (pts, seg = 128, start = 0, length = TAU) => lathe(pts, seg, start, length).rotateZ(-Math.PI / 2);
@@ -49,7 +51,7 @@ function brake(front) {
   const R = front ? 167 : 137, T = front ? 32 : 30, a0 = front ? 62 : 70, r0 = front ? 104 : 84, a1 = a0 + T;
   const disc = ring(r0, R, a0, a1, 1.2, 128), rows = front ? 7 : 5, holes = [];
   for (let k = 0; k < rows; k++) for (let i = 0; i < 90; i++) holes.push(new THREE.CircleGeometry(1.35, 7).rotateY(Math.PI / 2).rotateZ(Math.PI / 2).translate(a0 + 4 + ((T - 8) * k) / (rows - 1), R + 0.15, 0).rotateX(((i + (k % 2) / 2) / 90) * TAU));
-  const bell = merge([spun([[52, a1 + 4], [r0 + 10, a1 + 4], [r0 + 10, a1 + 1], [r0 + 1, a1 + 1], [r0 + 1, a0 + 4], [r0 - 5, a0 + 4], [r0 - 5, a1 - 3], [56, a1 - 3], [52, a1 - 3], [52, a1 + 4]], 96), around(12, () => cyl(4, a1 + 2, a1 + 8, 6).translate(0, r0 + 5, 0))]);
+  const bell = merge([spun([[58.2, a1 + 4], [r0 + 10, a1 + 4], [r0 + 10, a1 + 1], [r0 + 1, a1 + 1], [r0 + 1, a0 + 4], [r0 - 5, a0 + 4], [r0 - 5, a1 - 3], [60, a1 - 3], [58.2, a1 - 3], [58.2, a1 + 4]], 96), around(12, () => cyl(4, a1 + 2, a1 + 8, 6).translate(0, r0 + 5, 0))]);
   // Caliper: two cheeks and bridges over the edge of the disc, on the rear side of the front wheel and the front side of the rear one.
   const span = front ? 1.28 : 1.0, cheek = (lo, hi, x0, x1) => { const s = new THREE.Shape(); s.absarc(0, 0, hi, -span / 2, span / 2, false); s.absarc(0, 0, lo, span / 2, -span / 2, true); s.closePath(); return slab(s, x0, x1, 3, 24).rotateY(Math.PI / 2); };
   const lo = R - 58, up = R + 15, body = [cheek(lo, up, a0 - 36, a0 - 9), cheek(lo, up, a1 + 9, a1 + 36), cheek(R + 5, up, a0 - 20, a1 + 20)], pots = [], n = front ? 4 : 3;
@@ -57,7 +59,7 @@ function brake(front) {
   const pads = [cheek(R - 50, R - 4, a0 - 9, a0 - 0.6), cheek(R - 50, R - 4, a1 + 0.6, a1 + 9)];
   const turn = front ? 1 : -1; // z sign of the side the caliper sits on
   const seat = (g) => (turn > 0 ? g : g.rotateY(Math.PI).translate(a0 + a1, 0, 0));
-  return { disc, holes: merge(holes), bell, caliper: merge([...body.map(seat), ...pots.map((g) => seat(turn > 0 ? g.rotateX(Math.PI) : g.rotateX(Math.PI)))]), pads: merge(pads.map(seat)) };
+  return { disc, holes: merge(holes), bell, caliper: merge([...body.map(seat), ...pots.map((g) => seat(g))]), pads: merge(pads.map(seat)) };
 }
 
 /** Everything that hangs on one axle, drawn for the +Y side; the other side is the same group mirrored. */
@@ -77,10 +79,17 @@ export function* wheelSteps({ part, add, root }) {
     // Drum: the carbon shell between brake and rim, with the scoop that feeds it cooling air.
     const drumR = front ? 192 : 172, end = front ? 148 : 152;
     const drum = merge([spun([[drumR - 3, -30], [drumR, -30], [drumR, end - 8], [drumR - 8, end], [118, end + 2], [118, end - 1], [drumR - 9, end - 3], [drumR - 3, end - 9], [drumR - 3, -30]], 128),
-      spun([[92, -34], [drumR, -31], [drumR, -28], [92, -31], [92, -34]], 128)]);
+      drumBack(drumR, front ? [[L.upper, 72, 21], [L.lower, 98, 21], [L.track, 72, 18]] : [[L.upper, 102, 21], [L.lower, 102, 21], [L.track, 72, 18]], hub)]);
     const W = (x, y, z) => [CAR.XPU + 200 - z, x, y + 90]; // wheel coordinates to car coordinates, for the free-form helpers
-    const scoop = bend(front ? [W(-40, 20, 250), W(-42, 16, 190), W(-34, 8, 130), W(-22, 0, 90)] : [W(-46, 60, 245), W(-48, 54, 185), W(-38, 40, 130), W(-24, 26, 95)], (u) => 46 - 8 * u, { n: 24, seg: 32, flat: front ? [0.62, 1.5] : [0.62, 1.35], wall: 2.5 });
+    const scoop = bend(front ? [W(-40, 74, 245), W(-42, 68, 188), W(-34, 56, 130), W(-22, 42, 90)] : [W(-46, 60, 245), W(-48, 54, 185), W(-38, 40, 130), W(-24, 26, 95)], (u) => 46 - 8 * u, { n: 24, seg: 32, flat: front ? [0.68, 1.12] : [0.62, 1.35], wall: 2.5 });
 
+    // Small deflectors beside the drum keep the tyre's dirty air away from the floor.
+    const X0 = CAR.XPU + 200, soft = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    const stay = (y, z, x) => cyl(4.5, x, -27, 16).translate(0, y, z);
+    const fins = merge(front
+      ? [plate({ x: [X0 + 136, X0 + 268], low: (X) => 90 - 176 + 40 * soft(X0 + 220, X0 + 268, X), high: (X) => 90 + 84 - 70 * soft(X0 + 170, X0 + 268, X), y: (X) => -46 - 26 * soft(X0 + 150, X0 + 268, X), t: 6, n: 24, m: 20 }), stay(-96, -148, -44), stay(26, -148, -44)]
+      : [plate({ x: [X0 + 40, X0 + 236], low: (X) => 90 - 236 + 30 * soft(X0 + 120, X0 + 40, X), high: (X) => 90 - 128 + 30 * soft(X0 + 80, X0 + 200, X), y: (X) => -44 - 16 * soft(X0 + 60, X0 + 236, X), t: 6, n: 28, m: 14 }), stay(-138, -70, -42),
+        ...[-206, -172, -138].map((y, i) => strut([X0 + 176 + 10 * i, -52, 90 + y], [X0 + 184 + 10 * i, -112, 90 + y + 16], 62, 7, { up: 0.12 }))]);
     for (const k of [1, -1]) {
       const mirror = new THREE.Group(); mirror.scale.x = k; root.add(mirror);
       const corner = new THREE.Group(); mirror.add(corner); // stands on the lower joint, turns about the line to the upper one
@@ -93,13 +102,13 @@ export function* wheelSteps({ part, add, root }) {
       add(P.brake, shapes.brake.disc, M.brake, 'brakeDisc'); add(P.brake, shapes.brake.holes, M.rubber, 'discHoles'); add(P.brake, shapes.brake.bell, M.titanium, 'discBell');
       add(P.still, shapes.brake.caliper, M.billet, 'caliper'); add(P.still, shapes.brake.pads, M.brake, 'pads');
       add(P.upright, upright, M.frame, 'upright'); add(P.upright, axleShaft, M.steel, 'axle');
-      add(P.drum, drum, M.carbon, 'drum'); add(P.drum, scoop, M.carbon, 'brakeScoop');
+      add(P.drum, drum, M.carbon, 'drum'); add(P.drum, scoop, M.carbon, 'brakeScoop'); add(P.drum, fins, M.carbon, 'drumFins');
 
       // Arms: each hangs on its inner joint and follows the outer one.
       const arms = [], hang = (id, inner, outer, chord, thick, up, m = M.carbon, offset = out(0)) => {
         const g = part(id, offset, mirror), pivot = new THREE.Group(), a = v3(inner), b = v3(outer);
         g.add(pivot); pivot.position.copy(a);
-        const shape = strut(inner, outer, chord, thick, { up });
+        const shape = strut(inner, outer, chord, thick, { up, taper: ARM_TAPER });
         add(pivot, shape.translate(-a.x, -a.y, -a.z), m, 'arm');
         const tips = merge([0, 1].map((e) => { const d = b.clone().sub(a), q = new THREE.SphereGeometry(e ? 11 : 12, 20, 14); return e ? q.translate(d.x, d.y, d.z) : q; }));
         add(pivot, tips, M.steel, 'joint');
@@ -109,10 +118,10 @@ export function* wheelSteps({ part, add, root }) {
       };
       const id = front ? 'frontSuspension' : 'rearSuspension', off = vec(0, 0, 0);
       const chord = front ? 88 : 92, tilt = front ? 0.1 : 0.06;
-      const upA = hang(id, L.upper.in[0], L.upper.out, chord, 21, tilt, M.carbon, off), upB = hang(id, L.upper.in[1], L.upper.out, chord, 21, tilt, M.carbon, off);
+      const high = front ? 64 : chord, upA = hang(id, L.upper.in[0], L.upper.out, high, 21, tilt, M.carbon, off), upB = hang(id, L.upper.in[1], L.upper.out, high, 21, tilt, M.carbon, off);
       const loA = hang(id, L.lower.in[0], L.lower.out, chord, 21, tilt, M.carbon, off), loB = hang(id, L.lower.in[1], L.lower.out, chord, 21, tilt, M.carbon, off);
       const tr = hang(front ? 'steering' : id, L.track.in, L.track.out, 62, 18, tilt, M.carbon, off), pr = hang(id, L.push.in, L.push.out, 52, 23, 0, M.carbon, off);
-      sides.push({ axle, k, corner, spin, low, top, hub, track: v3(L.track.out), push: v3(L.push.out), upA, upB, loA, loB, tr, pr, lower: L.lower });
+      sides.push({ axle, k, mirror, wheel, corner, spin, low, top, hub, track: v3(L.track.out), push: v3(L.push.out), upA, upB, loA, loB, tr, pr, lower: L.lower });
     }
   }
 
@@ -120,18 +129,18 @@ export function* wheelSteps({ part, add, root }) {
   yield 'suspension';
   const rockers = [];
   for (const axle of ['front', 'rear']) {
-    const L = LINKS[axle], g = part(axle === 'front' ? 'frontSuspension' : 'rearSuspension', vec(0, 0, 0)), [x, y, z] = L.push.in, y1 = axle === 'front' ? 96 : 78;
+    const L = LINKS[axle], g = part(axle === 'front' ? 'frontSuspension' : 'rearSuspension', vec(0, 0, 0)), [x, y, z] = L.push.in, fore = axle === 'front', y1 = 96, low = fore ? 34 : 62, damp = fore ? z + 10 : 360; // at the rear all of it lies below the tailpipe
     for (const k of [1, -1]) {
-      const pivot = new THREE.Group(), at = v3([x + 10, k * y1, z - 34]);
+      const pivot = new THREE.Group(), at = v3([x + 10, k * y1, z - low]);
       pivot.position.copy(at); g.add(pivot);
-      const out = new THREE.Vector3(k * (y - y1), 34, 10), inn = new THREE.Vector3(-k * 22, 44, -14);
+      const out = new THREE.Vector3(k * (y - y1), low, 10), inn = new THREE.Vector3(-k * 22, fore ? 44 : -3, -14);
       add(pivot, merge([hex(1, 0, 1).scale(16, 60, 16).translate(0, -30, 0).rotateX(Math.PI / 2), between(new THREE.Vector3(), out, 9), between(new THREE.Vector3(), inn, 9), new THREE.SphereGeometry(13, 20, 14).translate(...out.toArray()), new THREE.SphereGeometry(12, 20, 14).translate(...inn.toArray())]), M.titanium, 'rocker');
       rockers.push({ pivot, k, axle });
       add(g, cylZ(11, at, axle === 'front' ? 220 : 190), M.steel, 'torsionBar');
       add(g, merge([cylZ(18, at, 24, axle === 'front' ? 200 : 170), cylZ(24, at, 10, 20)]), M.billet, 'torsionBarMount');
     }
     // One damper across the car between the two rockers.
-    const c = v3([x + 24, 0, z + 10]);
+    const c = v3([x + 24, 0, damp]);
     add(g, merge([new THREE.CylinderGeometry(19, 19, 74, 40).rotateZ(Math.PI / 2).translate(c.x, c.y, c.z), new THREE.CylinderGeometry(9, 9, 150, 24).rotateZ(Math.PI / 2).translate(c.x, c.y, c.z)]), M.billet, 'damper');
     add(g, coil(c, 27, 3.6, 66, 6), M.orange, 'damperSpring');
   }
@@ -142,14 +151,15 @@ export function* wheelSteps({ part, add, root }) {
 
   const p = new THREE.Vector3(), d = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1);
   return {
-    /** steer: degrees at the road wheels; travel: mm up; roll: radians turned by the wheels. */
-    pose({ steer = 0, travel = 0, roll = 0 }) {
+    corners: sides,
+    /** steer: degrees at the road wheels; travel: mm up; roll: radians turned by the wheels; split: how much more the outer ones did. */
+    pose({ steer = 0, travel = 0, roll = 0, split = 0 }) {
       const now = { front: lift('front', travel), rear: lift('rear', travel) };
       for (const s of sides) {
         const n = now[s.axle], low = p.set(n.low[0], n.low[1] - 90, s.low.z).clone(), lean = new THREE.Quaternion().setFromAxisAngle(Z, -n.lean * RAD);
         const king = s.top.clone().sub(s.low).applyQuaternion(lean).normalize(), turn = s.axle === 'front' ? steer * s.k * RAD : 0;
         s.corner.position.copy(low); s.corner.quaternion.setFromAxisAngle(king, turn).multiply(lean);
-        s.spin.rotation.x = roll * (s.axle === 'front' ? TYRES.rear.dia / TYRES.front.dia : 1);
+        s.spin.rotation.x = (roll - s.k * split) * (s.axle === 'front' ? TYRES.rear.dia / TYRES.front.dia : 1);
         const joint = (at) => at.clone().sub(s.low).applyQuaternion(s.corner.quaternion).add(low);
         const top = joint(s.top), track = joint(s.track), follow = (arm, to, from = arm.a) => { arm.pivot.position.copy(from); arm.pivot.quaternion.setFromUnitVectors(arm.rest, d.subVectors(to, from).normalize()); };
         follow(s.upA, top); follow(s.upB, top); follow(s.loA, low); follow(s.loB, low);
@@ -166,6 +176,25 @@ export function* wheelSteps({ part, add, root }) {
       }
     },
   };
+}
+/** Inner wall of the drum: a ring whose opening reaches out where a suspension arm has to pass and move. */
+function drumBack(R, arms, hub) {
+  const N = 256, open = new Float32Array(N).fill(92), at = -31;
+  for (const [{ in: inner, out }, chord, thick] of arms) {
+    const legs = Array.isArray(inner[0]) ? inner : [inner], b = v3(out), spots = [];
+    for (const leg of legs) { const a = v3(leg), t = (hub.x + at - a.x) / (b.x - a.x), y = a.y + (b.y - a.y) * t - hub.y, z = a.z + (b.z - a.z) * t - hub.z; for (const e of [-1, 0, 1]) for (const f of [-1, 1]) spots.push([y + f * (thick / 2 + 12), z - e * (chord / 2 + 6) + chord * -0.1]); }
+    const mid = spots.reduce((s, q) => [s[0] + q[0], s[1] + q[1]], [0, 0]), a0 = Math.atan2(mid[1], mid[0]), turn = (a) => Math.atan2(Math.sin(a - a0), Math.cos(a - a0));
+    const angles = spots.map(([y, z]) => turn(Math.atan2(z, y))), lo = Math.min(...angles), hi = Math.max(...angles), far = Math.min(R - 7, Math.max(...spots.map((q) => Math.hypot(...q))));
+    for (let i = 0; i < N; i++) { const d = turn((i / N) * TAU), e = Math.max(lo - d, d - hi, 0) / 0.09; if (e < 1) open[i] = Math.max(open[i], 92 + (far - 92) * (1 - e * e * (3 - 2 * e))); }
+  }
+  const g = spun([[92, -34], [R, -31], [R, -28], [92, -31], [92, -34]], N), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const y = p.getY(i), z = p.getZ(i), r = Math.hypot(y, z);
+    if (r > 100) continue;
+    const q = open[Math.round(((Math.atan2(z, y) + TAU) / TAU) * N) % N] / r;
+    p.setXYZ(i, p.getX(i), y * q, z * q);
+  }
+  return smooth(g, 0.6);
 }
 /** Tapered solid from a to b in wheel coordinates; sizes are half widths across the axle and across the arm. */
 function solidBetween(a, b, s0, s1) {
