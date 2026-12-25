@@ -41,6 +41,12 @@ output{min-width:58px;font-variant-numeric:tabular-nums}
 #live{display:flex;flex-wrap:wrap;gap:4px 28px;margin:0}
 #live div{display:flex;gap:6px}
 dt{color:var(--dim)}dd{margin:0;min-width:74px;font-variant-numeric:tabular-nums}
+[data-air],#airNote{display:none}#tunnel[aria-pressed=true]{background:var(--hot);border-color:var(--hot);color:#17100c;font-weight:600}
+body.tunnel #controls>label:not([data-stays]),body.tunnel #sound,body.tunnel #cycle,body.tunnel #list,body.tunnel #export{display:none}
+body.tunnel #controls>label[data-air]{display:flex}
+#airNote{margin:6px 0 0;font-size:12px;color:var(--dim)}body.tunnel #airNote{display:block}
+#airScale{display:flex;align-items:center;gap:8px;margin:0 0 8px;color:var(--dim)}#airScale[hidden]{display:none}
+#airScale i{width:180px;height:8px;border-radius:4px;background:linear-gradient(90deg,#1c3aad,#1fa0dd,#3fc98f,#f3d73f,#e0381f)}
 body.clean header,body.clean #tools,body.clean aside,body.clean footer,body.clean #card{display:none!important}
 #loading{position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;background:radial-gradient(ellipse at 50% 42%,#2b2c30,#0d0e10 72%);transition:opacity .55s}
 #loading.gone{opacity:0;pointer-events:none}

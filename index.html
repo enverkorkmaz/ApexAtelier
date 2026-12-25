@@ -16,7 +16,7 @@
 <canvas id="view" aria-label="3D model"></canvas>
 <header><h1>Apex Atelier</h1><p data-t="subtitle"></p></header>
 <nav id="tools">
-  <div id="model" role="group"><button data-model="car" data-t="car"></button><button data-model="unit" data-t="unit"></button><button data-model="v6" data-t="v6"></button><button data-model="cylinder" data-t="cylinder"></button></div><button id="lang"></button><button id="export" data-t="export"></button>
+  <div id="model" role="group"><button data-model="car" data-t="car"></button><button data-model="unit" data-t="unit"></button><button data-model="v6" data-t="v6"></button><button data-model="cylinder" data-t="cylinder"></button></div><button id="tunnel" hidden></button><button id="lang"></button><button id="export" data-t="export"></button>
 </nav>
 <aside id="list" aria-label="Parts"></aside>
 <section id="card" hidden aria-live="polite"></section>
@@ -33,12 +33,18 @@
     <label data-only="car"><span data-t="travel"></span><input id="travel" type="range" min="-1" max="1" step="0.01" value="0"></label>
     <label data-part id="cut"><span data-t="section"></span><select id="cutKind"><option value="none" data-t="cutNone"></option><option value="through" data-t="cutThrough" data-only="car"></option><option value="across" data-t="cutAcross" data-only="v6 unit"></option><option value="bank" data-t="cutBank" data-only="v6 unit"></option><option value="middle" data-t="cutMiddle"></option><option value="level" data-t="cutLevel" data-only="car"></option></select><input id="cutAt" type="range" min="0" max="1" step="0.002" value="0.5"></label>
     <label data-whole class="check" data-only="car"><input id="bodywork" type="checkbox" checked><span data-t="bodywork"></span></label>
-    <label class="check" data-only="car"><input id="straight" type="checkbox"><span data-t="straight"></span></label>
+    <label data-air><span data-t="airSpeed"></span><input id="airSpeed" type="range" min="60" max="340" step="5" value="250"><output id="airOut"></output></label>
+    <label data-air><span data-t="smoke"></span><select id="smokeKind"><option value="all" data-t="smokeAll"></option><option value="row" data-t="smokeRow"></option><option value="level" data-t="smokeLevel"></option></select></label>
+    <label data-air><span data-t="smokePlace"></span><input id="smokePlace" type="range" min="0" max="1" step="0.005" value="0.5"></label>
+    <label data-air><span data-t="colours"></span><select id="airColour"><option value="smoke" data-t="white"></option><option value="speed" data-t="bySpeed"></option><option value="press" data-t="byPress"></option></select></label>
+    <label class="check" data-only="car" data-stays><input id="straight" type="checkbox"><span data-t="straight"></span></label>
     <label data-whole class="check"><input id="housing" type="checkbox" checked><span data-t="housing"></span></label>
     <label data-whole class="check"><input id="cooling" type="checkbox" checked><span data-t="cooling"></span></label>
     <label data-whole class="check"><input id="flame" type="checkbox" checked><span data-t="flame"></span></label>
   </div>
+  <div id="airScale" hidden><span id="scaleLow"></span><i></i><span id="scaleHigh"></span></div>
   <dl id="live"></dl>
+  <p id="airNote" data-t="airNote"></p>
 </footer>
 <script type="module" src="/src/view/main.js"></script>
 </body>

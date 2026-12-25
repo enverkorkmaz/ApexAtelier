@@ -16,6 +16,7 @@ import { partsFor } from '../core/parts.js';
 import { CYLINDERS, FIRING_ORDER, cycleAngle, turboRpm } from '../core/v6.js';
 import { motorRpm, crankTorque } from '../core/ers.js';
 import { STEER, TRAVEL, place, roadSpeed } from '../core/car.js';
+import { AIR, PIECES, forces } from '../core/tunnel.js';
 import * as K from '../core/kinematics.js';
 
 const query = new URLSearchParams(location.search);
@@ -35,6 +36,11 @@ const TEXT = {
   rpm: ['Engine speed', 'Motor devri'], slow: ['Playback', 'Oynatma'], explode: ['Take apart', 'Parçala'],
   housing: ['Show housings', 'Gövdeyi göster'], cooling: ['Show cooling', 'Soğutmayı göster'], flame: ['Show combustion', 'Yanmayı göster'],
   play: ['Play', 'Oynat'], pause: ['Pause', 'Durdur'], soundOn: ['Sound on', 'Sesi aç'], soundOff: ['Sound off', 'Sesi kapat'], slower: ['slower', 'yavaş'],
+  tunnel: ['Wind tunnel', 'Rüzgâr tüneli'], leaveTunnel: ['Leave the tunnel', 'Tünelden çık'], airSpeed: ['Air speed', 'Hava hızı'], smoke: ['Smoke', 'Duman'], smokeRow: ['Upright row', 'Dik sıra'], smokeLevel: ['Level row', 'Yatay sıra'], smokeAll: ['Whole car', 'Tüm araba'], smokePlace: ['Move the smoke', 'Dumanı gezdir'],
+  colours: ['Colours', 'Renkler'], white: ['White smoke', 'Beyaz duman'], bySpeed: ['Smoke by speed', 'Dumanda hız'], byPress: ['Pressure on the car', 'Arabada basınç'],
+  drag: ['Drag', 'Sürtünme'], down: ['Downforce', 'Yere bastırma'], balance: ['On the front axle', 'Ön dingile düşen'], frontWing: ['Front wing and nose', 'Ön kanat ve burun'], rearWing: ['Rear wing', 'Arka kanat'], floor: ['Floor', 'Taban'], wheels: ['Wheels', 'Tekerlekler'], body: ['Body', 'Gövde'],
+  airNote: ['Representative: the flow was computed beforehand on a coarse grid, which shows too little downforce and too much drag. A real car is pressed down far harder.', 'Temsili: akış önceden, kaba bir ağla hesaplandı. Bu ağ yere bastırmayı az, sürtünmeyi fazla gösterir; gerçek araba yere çok daha güçlü basar.'],
+  slowAir: ['slow', 'yavaş'], fastAir: ['fast', 'hızlı'], suction: ['suction', 'emme'], pressure: ['pressure', 'basınç'], airFails: ['The flow could not be loaded.', 'Akış yüklenemedi.'],
   intake: ['Intake', 'Emme'], compression: ['Compression', 'Sıkıştırma'], power: ['Power', 'Ateşleme'], exhaust: ['Exhaust', 'Egzoz'],
   crank: ['Crank angle', 'Krank açısı'], speed: ['Piston speed', 'Piston hızı'], accel: ['Piston acceleration', 'Piston ivmesi'],
   volume: ['Cylinder volume', 'Silindir hacmi'], inLift: ['Intake valve', 'Emme supabı'], exLift: ['Exhaust valve', 'Egzoz supabı'],
@@ -100,7 +106,7 @@ const startPlaying = !query.has('deg');
 const inCar = (p) => new THREE.Vector3(...place(p)).multiplyScalar(SCALE).add(engine.root.position).toArray();
 const VIEWS = CAR ? Object.fromEntries(Object.entries({
   hero: [[-3650, 3500, 1650], [1430, -40, 300]], front: [[-7000, 0, 900], [0, 0, 330]], side: [[1450, 7900, 700], [1450, 0, 330]], top: [[1450, 60, 8600], [1450, 0, 300]], rear: [[7400, 3500, 2000], [2050, 0, 300]],
-  through: [[-700, 2500, 1500], [1900, 0, 330]], level: [[1450, 900, 7600], [1450, 0, 100]], nose: [[-3000, 1700, 900], [-500, 0, 260]], cockpit: [[2500, 900, 2050], [1060, 0, 500]], pod: [[-400, 3300, 1300], [1700, 200, 330]],
+  tunnel: [[-1900, 6900, 1150], [1480, 0, 480]], through: [[-700, 2500, 1500], [1900, 0, 330]], level: [[1450, 900, 7600], [1450, 0, 100]], nose: [[-3000, 1700, 900], [-500, 0, 260]], cockpit: [[2500, 900, 2050], [1060, 0, 500]], pod: [[-400, 3300, 1300], [1700, 200, 330]],
   engine: [[700, 2900, 1700], [2200, 0, 260]], gearbox: [[2500, 1150, 1250], [3120, 0, 210]], wheel: [[-900, 2200, 700], [0, 700, 270]], tail: [[5700, 1800, 1200], [3500, 0, 420]], differential: [[3130, 400, 660], [3330, -10, 262]], brakeLines: [[560, 250, 640], [20, 575, 350]], rearBrakes: [[3960, 160, 560], [3400, 560, 300]],
 }).map(([k, v]) => [k, v.map(inCar)])) : UNIT ? {
   hero: [[10.2, 4.0, 7.6], [0, 0.62, 0]], front: [[0, 2.4, 13], [0, 0.7, 0]], cross: [[2.6, 3.0, 10.4], [0, 0.55, 0.4]], rear: [[-7.6, 4.2, -10.4], [0, 0.8, -0.4]],
@@ -172,17 +178,18 @@ const solo = gpu ? null : createSolo({
     for (let i = 0; i <= 8; i++) { engine.pose(state.deg + (i % 8) * 90, drive()); engine.root.updateMatrixWorld(true); if (i < 8) each(); }
   },
 });
-let marked = [];
+let marked = [], tunnel = null, run = 1; // run: metres the wind has gone
 /** Lights up the selected part, except where it stands alone and has nothing to stand out from. */
 function mark() {
   for (const m of marked) m.material = m.userData.own;
-  marked = state.selected && !(solo?.on && !solo.placed) ? meshesOf(state.selected) : [];
+  marked = state.selected && !(solo?.on && !solo.placed) && !(tunnel?.on && tunnel.colour === 'press') ? meshesOf(state.selected) : [];
   for (const m of marked) { m.userData.own = m.material; m.material = gpu ? gpu.toNode(highlighted(m.userData.metal)) : highlighted(m.material); }
 }
 /** group: the piece that was clicked, such as one of four tyres. */
 let clicked = null, comeBack = null;
 function alone(id = state.selected) {
   if (!solo || !id) return;
+  if (tunnel?.on) leaveTunnel();
   if (!solo.on) {
     comeBack = { pulled, cut: $('cutKind').value, at: $('cutAt').value };
     for (const list of engine.parts.values()) for (const { group } of list) group.visible = true;
@@ -277,6 +284,7 @@ function drawText() {
   for (const b of $('model').children) b.setAttribute('aria-pressed', b.dataset.model === MODEL);
   $('lang').textContent = lang ? 'English' : 'Türkçe';
   $('play').textContent = t(state.playing ? 'pause' : 'play');
+  $('tunnel').textContent = t(tunnel?.on ? 'leaveTunnel' : 'tunnel'); $('tunnel').setAttribute('aria-pressed', Boolean(tunnel?.on));
   drawSound();
   const heading = (p) => (CAR && p === PARTS[0] ? 'groupCar' : CAR && p.id === PARTS.find((q) => !engine.own.includes(q.id)).id ? 'groupEngine' : null);
   $('list').replaceChildren(...PARTS.flatMap((p) => {
@@ -285,7 +293,7 @@ function drawText() {
     b.setAttribute('aria-pressed', state.selected === p.id);
     return heading(p) ? [el('h3', t(heading(p))), b] : [b];
   }));
-  $('live').replaceChildren(...(CAR ? ['road', 'wheelTurn', 'crankTurn', 'turbo', 'flow', 'motor'] : WHOLE ? ['crankTurn', 'meanSpeed', 'peak', 'turbo', 'flow', ...(UNIT ? ['motor', 'boost'] : [])] : ['crank', 'speed', 'accel', 'volume', 'inLift', 'exLift', 'fuel']).map((k) => {
+  $('live').replaceChildren(...(tunnel?.on ? ['drag', 'down', 'balance', ...PIECES] : CAR ? ['road', 'wheelTurn', 'crankTurn', 'turbo', 'flow', 'motor'] : WHOLE ? ['crankTurn', 'meanSpeed', 'peak', 'turbo', 'flow', ...(UNIT ? ['motor', 'boost'] : [])] : ['crank', 'speed', 'accel', 'volume', 'inLift', 'exLift', 'fuel']).map((k) => {
     const d = el('div');
     live[k] = el('dd');
     d.append(el('dt', t(k)), live[k]);
@@ -314,6 +322,7 @@ function drawLive(now) {
   $('cursor').style.left = `${at * 100}%`;
 }
 function drawNumbers(a) {
+  if (tunnel?.on) { drawForces(); return; }
   const { rpm, deg } = state, turns = lang ? 'dev/dk' : 'rpm';
   if (CAR) {
     write(live.road, `${fmt(roadSpeed(rpm, state.gear))} km/${lang ? 'sa' : 'h'}`);
@@ -348,7 +357,7 @@ function drawNumbers(a) {
 // The sound follows the engine speed shown, not the slow motion, and stops with the engine or when the tab is hidden.
 const sound = createSound();
 function drawSound() { $('sound').textContent = t(sound.on ? 'soundOff' : 'soundOn'); $('sound').setAttribute('aria-pressed', sound.on); }
-const hearEngine = () => sound.follow(state.rpm, state.playing && !document.hidden);
+const hearEngine = () => sound.follow(state.rpm, state.playing && !document.hidden && !tunnel?.on);
 $('sound').onclick = async () => { await sound.switch(!sound.on); drawSound(); hearEngine(); };
 document.addEventListener('visibilitychange', hearEngine);
 $('lang').onclick = () => { lang = 1 - lang; localStorage.setItem('lang', lang ? 'tr' : 'en'); drawText(); };
@@ -370,7 +379,7 @@ const bodywork = () => { for (const id of BODY) for (const g of groupsOf(id)) g.
 $('bodywork').checked = query.get('body') !== '0';
 $('bodywork').onchange = bodywork;
 $('straight').checked = state.straight === 1;
-$('straight').onchange = () => { state.straight = $('straight').checked ? 1 : 0; };
+$('straight').onchange = () => { state.straight = $('straight').checked ? 1 : 0; if (tunnel?.on) tunnel.use(state.straight ? 'straight' : 'corner').then(() => { drawForces(); wake(); }); };
 for (const e of document.querySelectorAll('[data-only]')) e.hidden = e.dataset.only.split(' ').every((m) => m !== MODEL);
 for (const [id, k, most] of [['steer', 'steer', STEER.wheels], ['travel', 'travel', TRAVEL]]) {
   $(id).value = state[k] / most;
@@ -422,18 +431,79 @@ if (section && CUTS[query.get('cut')]) {
 cut();
 
 addEventListener('keydown', (e) => {
-  if (e.code === 'Escape') { if (solo?.on) together(); else select(null); }
+  if (e.code === 'Escape') { if (solo?.on) together(); else if (tunnel?.on && !state.selected) leaveTunnel(); else select(null); }
   if (e.code === 'Space' && !e.target.closest('button,input,select')) { e.preventDefault(); toggle(); }
   if (e.target.closest('input,select')) return;
   const turn = { ArrowRight: 2, ArrowLeft: -2 }[e.code];
   if (turn) { state.deg += turn; state.total += turn; }
 });
 
+// The wind tunnel of the car. What it needs is loaded when it is first opened.
+const newtons = (v) => `${fmt(v)} N (${fmt(v / 9.80665)} kg)`;
+function drawForces() {
+  if (!tunnel.flow) return;
+  const f = forces(tunnel.flow, tunnel.speed);
+  write(live.drag, newtons(f.drag)); write(live.down, newtons(f.down)); write(live.balance, f.front < 0 || f.front > 1 ? '–' : `${lang ? '%' : ''}${fmt(f.front * 100)}${lang ? '' : '%'}`); // nearly no downforce has no telling balance
+  for (const k of PIECES) write(live[k], newtons(f.parts[k]));
+  write($('airOut'), `${fmt(tunnel.speed)} km/${lang ? 'sa' : 'h'}`);
+}
+function tint(colour) {
+  for (const m of marked) m.material = m.userData.own;
+  marked = [];
+  tunnel.tint(colour); mark();
+  $('airScale').hidden = colour === 'smoke' || !tunnel.on;
+  for (const [id, a, b] of [['scaleLow', 'suction', 'slowAir'], ['scaleHigh', 'pressure', 'fastAir']]) { $(id).dataset.t = colour === 'press' ? a : b; $(id).textContent = t($(id).dataset.t); }
+}
+const HELD = ['bodywork', 'housing', 'cooling'];
+let outside = null, opening = false;
+async function enterTunnel() {
+  if (!CAR || gpu || tunnel?.on || opening) return;
+  opening = true; $('tunnel').disabled = true;
+  try {
+    if (!tunnel) {
+      const { createTunnel } = await import('./tunnel.js');
+      tunnel = createTunnel({ scene, root: engine.root, metre: SCALE * 1000, floor: 0, meshes: () => engine.own.filter((id) => !BURIED.includes(id)).flatMap(meshesOf) });
+      Object.assign(tunnel, { kind: $('smokeKind').value, place: Number($('smokePlace').value), colour: $('airColour').value });
+    }
+    await tunnel.use(state.straight ? 'straight' : 'corner');
+    tunnel.group.visible = true; await renderer.compileAsync(tunnel.group, camera, scene);
+  } catch (e) { console.warn(e.message); if (tunnel) tunnel.group.visible = false; $('tunnel').title = t('airFails'); return; } finally { opening = false; $('tunnel').disabled = false; }
+  together();
+  outside = { cut: $('cutKind').value, at: $('cutAt').value, explode: state.explode, steer: state.steer, travel: state.travel, held: HELD.map((id) => $(id).checked), eye: camera.position.clone(), aim: controls.target.clone() };
+  $('cutKind').value = 'none'; cut();
+  state.explode = state.steer = state.travel = 0; shown = 0; if (pulled) pullBack(0);
+  for (const id of HELD) $(id).checked = true;
+  housing(); cooling(); bodywork();
+  document.body.classList.add('tunnel');
+  tunnel.show(true); tint($('airColour').value);
+  if (!query.has('view')) lookAt(VIEWS.tunnel);
+  hearEngine(); drawText(); wake();
+}
+function leaveTunnel() {
+  if (!tunnel?.on) return;
+  tunnel.show(false); tint(tunnel.colour);
+  document.body.classList.remove('tunnel');
+  Object.assign(state, { explode: outside.explode, steer: outside.steer, travel: outside.travel });
+  HELD.forEach((id, i) => { $(id).checked = outside.held[i]; });
+  housing(); cooling(); bodywork();
+  camera.position.copy(outside.eye); controls.target.copy(outside.aim);
+  $('cutKind').value = outside.cut; $('cutAt').value = outside.at; cut();
+  hearEngine(); drawText(); wake();
+}
+$('tunnel').hidden = !CAR || Boolean(gpu);
+$('tunnel').onclick = () => (tunnel?.on ? leaveTunnel() : enterTunnel());
+$('airSpeed').oninput = () => { tunnel.speed = Number($('airSpeed').value); drawForces(); };
+$('smokeKind').onchange = () => { tunnel.kind = $('smokeKind').value; tunnel.trace(); };
+// Moving the smoke while it streams everywhere leaves one row to move.
+$('smokePlace').oninput = () => { if (tunnel.kind === 'all') $('smokeKind').value = tunnel.kind = 'row'; tunnel.place = Number($('smokePlace').value); tunnel.trace(); };
+$('airColour').onchange = () => tint($('airColour').value);
+
 /** Everything the core knows, as an ordinary glTF file in metres for Blender, Unity and others. */
 export async function exportGlb() {
   const { GLTFExporter } = await import('three/addons/exporters/GLTFExporter.js');
   const was = state.selected;
   state.selected = null; mark(); // plain materials
+  const painted = tunnel?.on ? tunnel.colour : null; if (painted) tunnel.tint('smoke');
   engine.setExplode(0); engine.pose(state.deg, drive());
   // glTF knows the plain materials, not the WebGPU ones.
   const swapped = [];
@@ -447,6 +517,7 @@ export async function exportGlb() {
   copy.position.set(0, 0, 0);
   copy.scale.setScalar(0.001);
   const out = await new GLTFExporter().parseAsync(copy, { binary: true, onlyVisible: false });
+  if (painted) tunnel.tint(painted);
   state.selected = was; mark();
   return out;
 }
@@ -544,7 +615,12 @@ let frames = 0, since = performance.now(), shown = state.explode, drawn = '', ca
 renderer.setAnimationLoop((now) => {
   clock.update(now);
   const dt = Math.min(clock.getDelta(), 0.1);
-  if (state.playing) { const on = dt * cyclesPerSecond() * 720; state.deg = K.wrap(state.deg + on); state.total += on; }
+  if (state.playing) {
+    let on = dt * cyclesPerSecond() * 720;
+    // In the tunnel the wheels keep pace with the belt; the engine merely turns along.
+    if (tunnel?.on) { const far = dt * (0.8 + tunnel.speed / 90); run = (run + far) % 1000; on = far / (roadSpeed(state.rpm, state.gear) / 3.6 / (state.rpm * 6)); }
+    state.deg = K.wrap(state.deg + on); state.total += on;
+  }
   for (const k of Object.keys(eased)) { eased[k] += (state[k] - eased[k]) * Math.min(1, dt * 9); if (Math.abs(state[k] - eased[k]) < 1e-3) eased[k] = state[k]; }
   const apart = solo?.on ? 0 : state.explode;
   shown += (apart - shown) * Math.min(1, dt * 7);
@@ -560,7 +636,7 @@ renderer.setAnimationLoop((now) => {
   engine.setExplode(shown);
   // Closed metal hides the burn, so it shines through. Above three firings a second it softens instead of flickering.
   const firings = state.playing ? cyclesPerSecond() * (WHOLE ? 6 : 1) : 0;
-  engine.setFlame({ shown: $('flame').checked && !solo?.on, gain: Math.min(1, 3 / Math.max(firings, 1e-3)), size: CAR ? SCALE / 0.006 : 1, through: WHOLE && $('housing').checked && !section.active() && !(CAR && $('bodywork').checked), clear });
+  engine.setFlame({ shown: $('flame').checked && !solo?.on && !tunnel?.on, gain: Math.min(1, 3 / Math.max(firings, 1e-3)), size: CAR ? SCALE / 0.006 : 1, through: WHOLE && $('housing').checked && !section.active() && !(CAR && $('bodywork').checked), clear });
   engine.pose(state.deg, drive());
   scene.updateMatrixWorld();
   section?.update();
@@ -577,6 +653,7 @@ renderer.setAnimationLoop((now) => {
     hall.prepare(section.active() ? [section.plane] : null);
   }
   if (outline !== cast && (++skipped % 2 || !state.playing) || lit || left > 0) { shade.needsUpdate = true; cast = outline; }
+  if (tunnel?.on) tunnel.frame(run);
   order();
   drawLive(now);
   studio.render();
@@ -585,6 +662,14 @@ renderer.setAnimationLoop((now) => {
   // The new view needs a few pictures before its reflections settle. The engine starts when the lights go out.
   if (first++ === (gpu ? 12 : 1)) loading.out().then(() => { state.playing = startPlaying; drawText(); window.__apex.ready = true; });
 });
+window.__apex = { solo, get tunnel() { return tunnel; }, enterTunnel, leaveTunnel, alone, THREE, section, sound, MODEL, engine, studio, state, exportGlb, core: K, inside: [...INSIDE, ...BURIED], wake, ready: false, fps: 0 };
+// ?tunnel=1 opens the wind tunnel, &smoke=row|level|all, &smokeAt=0…1 and &colour=smoke|speed|press set it up.
+if (query.get('tunnel') === '1' && CAR && !gpu) {
+  if (query.has('smoke')) $('smokeKind').value = query.get('smoke');
+  if (query.has('smokeAt')) $('smokePlace').value = query.get('smokeAt');
+  if (query.has('colour')) $('airColour').value = query.get('colour');
+  await enterTunnel();
+}
 // ?part=rod&solo=1 opens a part alone, &all=1 every piece of it, &place=1 with the rest around it, &cut= cut open.
 if (query.get('solo') === '1' && state.selected && solo) {
   alone();
@@ -593,4 +678,3 @@ if (query.get('solo') === '1' && state.selected && solo) {
   else if (section && CUTS[query.get('cut')]) { $('cutKind').value = query.get('cut'); $('cutKind').onchange(); if (query.has('at')) { const { from, to } = solo.range(CUTS[query.get('cut')].normal); $('cutAt').value = (Number(query.get('at')) - from) / (to - from); cut(); } }
   refresh();
 }
-window.__apex = { solo, alone, THREE, section, sound, MODEL, engine, studio, state, exportGlb, core: K, inside: [...INSIDE, ...BURIED], wake, ready: false, fps: 0 };

@@ -134,5 +134,15 @@ is drawn. The road lies at `CAR.ground`.
   differential's case, and the inner one behind it, at a steering angle in degrees.
 - `fuelLitres()` volume of the drawn fuel cell.
 
+## tunnel.js
+Metres in the car frame, wind along X, speeds as shares of the wind. Reads what `tools/tunnel` worked out beforehand.
+- `readFlow(buffer)` -> `{ drag, lift, centre, parts, wheelbase, near, far, skin }` from an unzipped file of `src/assets/tunnel`.
+  Forces are areas in m²: force / (½ density speed²), lift upward. `parts[name]` is [back, right half's side force, up].
+- `airAt(flow, x, y, z, out)` -> share of air around the point; `out` = speed x, y, z and the energy left (1 undisturbed)
+- `follow(flow, from, { count, step, seed }, way, look, at)` -> the way of the air as x, y, z, time, and beside it speed,
+  how far it has been stirred, whether it goes on, a 1 that fades to its end
+- `forces(flow, km/h)` -> newtons; `down` counts downwards, `front` is the front axle's share
+- `nozzles('all' | 'row' | 'level', place)` -> [y, z above the ground] of the smoke rake
+
 ## carParts.js
 Cards of the car's own parts, in the same form and under the same source rules as parts.js.

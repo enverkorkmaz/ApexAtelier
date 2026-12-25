@@ -113,6 +113,34 @@ assert.ok(await page.evaluate(() => window.__apex.engine.parts.get('engineCover'
 await page.locator('#explode').fill('0'); await page.waitForTimeout(1500);
 for (const b of await page.locator('#list button').all()) { await b.click(); assert.ok(!(await page.isHidden('#card'))); }
 
+// The wind tunnel: smoke that moves, pressure colours, both wing positions, and a way back that leaves everything as it was.
+await open('?lang=en&body=0'); await page.click('#play');
+const place = () => page.evaluate(() => { const { studio, state } = window.__apex; return { eye: studio.camera.position.toArray().map((v) => +v.toFixed(3)), explode: state.explode, steer: state.steer, body: document.getElementById('bodywork').checked }; });
+await page.locator('#steer').fill('0.5'); await page.waitForTimeout(1200);
+const home = await place(), looks = () => page.evaluate(() => { const list = []; window.__apex.engine.root.traverse((o) => o.isMesh && list.push(o.material.uuid)); return list.join(); }), dressed = await looks();
+await page.click('#tunnel'); await page.waitForFunction(() => window.__apex.tunnel?.on); await page.waitForTimeout(800);
+assert.ok(await page.isHidden('#rpm') && await page.isVisible('#airSpeed') && await page.isVisible('#airNote'), 'the tunnel has its own controls');
+const newtons = async (k) => Number((await page.locator('#live dd').nth(k).textContent()).split(' N')[0].replace(/,/g, ''));
+const [drag, press] = [await newtons(0), await newtons(1)];
+await page.locator('#airSpeed').fill('125'); await page.waitForTimeout(300);
+assert.ok(Math.abs(await newtons(0) / drag - 0.25) < 0.01, 'a quarter of the drag at half the speed');
+await page.locator('#airSpeed').fill('250');
+await page.check('#straight'); await page.waitForFunction(() => window.__apex.tunnel.name === 'straight'); await page.waitForTimeout(300);
+assert.ok(await newtons(0) < drag && await newtons(1) < press, 'the straight position takes drag and downforce away');
+await page.uncheck('#straight');
+const seen = async () => (await page.screenshot({ clip: { x: 60, y: 100, width: 1100, height: 420 } })).toString('base64');
+const differ = (a, b) => page.evaluate(async (images) => { const [p, q] = await Promise.all(images.map(async (s) => { const i = new Image(); i.src = `data:image/png;base64,${s}`; await i.decode(); const c = new OffscreenCanvas(i.width, i.height).getContext('2d'); c.drawImage(i, 0, 0); return c.getImageData(0, 0, i.width, i.height).data; })); let n = 0; for (let i = 0; i < p.length; i += 4) if (Math.abs(p[i] - q[i]) > 25) n++; return n; }, [a, b]);
+await page.waitForTimeout(1500);
+const rest = await seen(); await page.locator('#smokePlace').fill('0.9'); await page.waitForTimeout(500);
+assert.ok(await differ(rest, await seen()) > 5000, 'the smoke follows its slider');
+await page.selectOption('#smokeKind', 'level'); await page.selectOption('#airColour', 'press'); await page.waitForTimeout(500);
+assert.notEqual(await looks(), dressed, 'the skin shows the pressure'); assert.ok(await page.isVisible('#airScale'));
+await page.selectOption('#airColour', 'smoke');
+await page.click('#play'); await page.waitForTimeout(300); const one = await seen(); await page.waitForTimeout(300);
+assert.ok(await differ(one, await seen()) > 1000, 'the smoke flows'); await page.click('#play');
+await page.click('#tunnel'); await page.waitForTimeout(1200);
+assert.deepEqual(await place(), home, 'back from the tunnel'); assert.equal(await looks(), dressed, 'with its own finishes');
+
 // The burn must really show: closed, cut open, and in the single cylinder.
 for (const q of ['?model=v6&deg=60&lang=en&clean=1', '?model=v6&deg=60&lang=en&clean=1&cut=across', '?model=cylinder&deg=30&lang=en&clean=1']) {
   const shot = async (extra) => { await open(q + extra); await page.waitForTimeout(500); return (await page.screenshot()).toString('base64'); };
@@ -193,7 +221,7 @@ for (const [model, low, high] of [['cylinder', 0.35, 0.45], ['v6', 0.42, 0.52], 
 
 for (const [w, h] of [[1280, 720], [1920, 1080]]) {
   await page.setViewportSize({ width: w, height: h });
-  for (const q of ['?model=car', '?model=car&cut=middle', '?model=car&body=0', '?model=car&part=gears&solo=1', '?model=car&part=gears&solo=1&place=1', '?model=unit', '?model=unit&cut=across', '?model=unit&cut=middle', '?model=v6', '?model=v6&cut=bank', '?model=v6&view=turbo&cut=middle', '?model=v6&explode=1', '?model=cylinder']) {
+  for (const q of ['?model=car', '?model=car&cut=middle', '?model=car&body=0', '?tunnel=1', '?tunnel=1&smoke=all', '?tunnel=1&colour=press', '?model=car&part=gears&solo=1', '?model=car&part=gears&solo=1&place=1', '?model=unit', '?model=unit&cut=across', '?model=unit&cut=middle', '?model=v6', '?model=v6&cut=bank', '?model=v6&view=turbo&cut=middle', '?model=v6&explode=1', '?model=cylinder']) {
     await open(q);
     await page.waitForTimeout(5000);
     const r = await page.evaluate(() => ({ fps: Math.round(window.__apex.fps), calls: window.__apex.studio.renderer.info.render.calls }));

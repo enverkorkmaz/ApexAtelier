@@ -1,4 +1,4 @@
-// Retakes the README pictures into docs/. Needs `npm run dev`.
+// Retakes the README pictures into docs/, all or those named: node tools/docs.mjs [car tunnel ...]. Needs `npm run dev`.
 import { chromium } from 'playwright-core';
 import { mkdirSync } from 'node:fs';
 mkdirSync('docs', { recursive: true });
@@ -12,6 +12,10 @@ for (const [name, query, clip] of [
   ['car-parts', '?deg=60&clean=1&explode=1', all],
   ['gearbox', '?deg=60&clean=1&body=0&housing=0&flame=0&view=gearbox', all],
   ['cockpit', '?deg=60&clean=1&view=cockpit', all],
+  ['tunnel', '?tunnel=1&deg=60&clean=1', { x: 0, y: 60, width: 1600, height: 720 }],
+  ['tunnel-app', '?tunnel=1&deg=60&lang=en', all],
+  ['tunnel-pressure', '?tunnel=1&deg=60&clean=1&colour=press&view=hero', all],
+  ['tunnel-tail', '?tunnel=1&deg=60&clean=1&colour=speed&smokeAt=0.88&view=rear', all],
   ['alone', '?deg=60&clean=1&part=steeringWheel&solo=1', { x: 200, y: 50, width: 1200, height: 800 }],
   ['place', '?deg=60&clean=1&part=gears&solo=1&place=1', { x: 200, y: 50, width: 1200, height: 800 }],
   ['engine', '?model=unit&deg=60&clean=1&view=hero', { x: 0, y: 70, width: 1480, height: 780 }],
@@ -24,6 +28,7 @@ for (const [name, query, clip] of [
   ['app', '?model=v6&deg=60&lang=en&part=exhaustHeaders', all],
   ['cylinder', '?model=cylinder&deg=30&clean=1', { x: 400, y: 0, width: 800, height: 900 }],
 ]) {
+  if (process.argv.length > 2 && !process.argv.includes(name)) continue;
   await page.goto(`http://127.0.0.1:5328/${query}`);
   await page.waitForFunction(() => window.__apex?.ready);
   await page.waitForTimeout(2500);
