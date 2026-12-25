@@ -35,7 +35,7 @@ Node.js gerekir. `Start.cmd` dosyasına çift tıkla ya da:
     npm ci
     npm run dev
 
-Sonra http://127.0.0.1:5328 adresini aç. Sürükleyince döner, tekerlekle yaklaşır, tıklayınca parçayı anlatır. Boşluk tuşu durdurur, ok tuşları krankı iki derece çevirir, Escape kartı kapatır.
+Sonra http://127.0.0.1:5328 adresini aç. Model tarayıcıda kurulur, bu birkaç saniye sürer: iş ilerledikçe beş kırmızı ışık yanar, sönünce motor çalışır. Sürükleyince döner, tekerlekle yaklaşır, tıklayınca parçayı anlatır. Boşluk tuşu durdurur, ok tuşları krankı iki derece çevirir, Escape kartı kapatır.
 
 ## Ne kadarı gerçek?
 

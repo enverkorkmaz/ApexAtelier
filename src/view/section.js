@@ -35,6 +35,7 @@ export function createSection(root, unit, gpu = null) {
       s.renderOrder = c.order + k; s.raycast = () => {};
       s.userData.aid = true;
       c.mesh.add(s);
+      s.updateWorldMatrix(false, false);
       return s;
     });
     const own = c.mesh.userData.metal ?? c.mesh.userData.own ?? c.mesh.material;
@@ -99,6 +100,7 @@ export function createSection(root, unit, gpu = null) {
         if (c.made && c.on !== on) for (const m of c.made) m.visible = on;
         c.on = on;
       }
+      if (active) holder.updateMatrixWorld();
     },
     active: () => active,
     crossed: () => caps.filter((c) => c.on).length,

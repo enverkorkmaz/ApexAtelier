@@ -46,10 +46,11 @@ export async function buildStudio(canvas, { footer = 0, fx = 'all' } = {}) {
   studio.floor.material = new THREE.ShadowNodeMaterial({ opacity: studio.floor.material.opacity, depthWrite: false });
   studio.floor.material.mrtNode = UNTOUCHED;
 
-  // The engine turns slowly on screen, so its shadow is redrawn every other frame.
-  let tick = 0;
-  studio.key.shadow.autoUpdate = false;
-  const shadows = () => { studio.key.shadow.needsUpdate = tick++ % 2 === 0; };
+  // The engine turns slowly on screen, so its shadow is redrawn at most every other frame.
+  let tick = 0, asked = true;
+  const { shadow } = studio.key;
+  shadow.autoUpdate = false;
+  const shadows = () => { asked ||= shadow.needsUpdate; shadow.needsUpdate = asked && tick++ % 2 === 0; if (shadow.needsUpdate) asked = false; };
   if (on('ssr') && post) {
     // Polished floor: the backdrop's own colour plus whatever the screen-space ray finds above it.
     const gloss = new THREE.MeshStandardNodeMaterial({ color: 0x5a5c60, metalness: 1, roughness: 0.16 });

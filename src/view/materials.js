@@ -61,7 +61,11 @@ function metal({ color, rough, metalness = 1, finish = 0, bump = 0.05, grime = 0
 #if FINISH == 8
         keep = 1. - smoothstep(.2, .5, length(fwidth(vFoil)) * FINEST);
 #endif
+#if FINISH == 8
         float d0 = detail(vObj);
+#else
+        float d0 = keep > 0. ? detail(vObj) : .5; // too fine to see from here: do not compute it
+#endif
         float wear = vnoise(vObj * .09) * .65 + vnoise(vObj * .31) * .35;
         roughnessFactor = clamp(roughnessFactor + (d0 - .5) * .10 * keep + (wear - .5) * uGrime * 1.6, .06, 1.);
         diffuseColor.rgb *= 1. - uGrime * wear;

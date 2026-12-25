@@ -5,15 +5,17 @@ import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeom
 export const TAU = Math.PI * 2;
 /** Hard edges above `angle`, smooth below it. Triangles without area are dropped first. */
 export const smooth = (g, angle = 0.6) => {
-  const p = (g.index ? g.toNonIndexed() : g).attributes.position, keep = [];
-  const [a, b, c] = [0, 1, 2].map(() => new THREE.Vector3());
-  for (let i = 0; i < p.count; i += 3) {
-    a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1); c.fromBufferAttribute(p, i + 2);
-    const flat = b.clone().sub(a).cross(c.clone().sub(a)).lengthSq() < 1e-14;
-    if (!flat) keep.push(...a, ...b, ...c);
+  const p = (g.index ? g.toNonIndexed() : g).attributes.position.array, keep = new Float32Array(p.length);
+  let n = 0;
+  for (let i = 0; i < p.length; i += 9) {
+    const ux = p[i + 3] - p[i], uy = p[i + 4] - p[i + 1], uz = p[i + 5] - p[i + 2];
+    const vx = p[i + 6] - p[i], vy = p[i + 7] - p[i + 1], vz = p[i + 8] - p[i + 2];
+    const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
+    if (x * x + y * y + z * z < 1e-14) continue;
+    for (let k = 0; k < 9; k++) keep[n++] = p[i + k];
   }
   const clean = new THREE.BufferGeometry();
-  clean.setAttribute('position', new THREE.Float32BufferAttribute(keep, 3));
+  clean.setAttribute('position', new THREE.BufferAttribute(keep.slice(0, n), 3));
   const out = toCreasedNormals(clean, angle);
   out.normalizeNormals();
   return out;

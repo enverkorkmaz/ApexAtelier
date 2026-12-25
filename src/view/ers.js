@@ -85,7 +85,7 @@ const sign = (x, y, z, s, turn = 0) => {
 const plug = (r, l) => ({ body: lathe([[0, 0], [r, 0], [r, l * 0.5], [r * 0.86, l * 0.52], [r * 0.86, l * 0.8], [r * 0.5, l], [0, l]], 24), ring: lathe([[r * 0.86, l * 0.55], [r + 0.5, l * 0.55], [r + 0.5, l * 0.68], [r * 0.86, l * 0.68], [r * 0.86, l * 0.55]], 24) });
 
 /** Adds the electric side. `crank` turns with the crankshaft. Returns the pose function. */
-export function buildErs(rig, crank) {
+export function* ersSteps(rig, crank) {
   const { part, add, root } = rig;
   const [s0, s1] = MGUK.stack, [g0, g1] = MGUK.gearZ, UP = 400;
 
@@ -140,6 +140,7 @@ export function buildErs(rig, crank) {
     add(g, barZ(r, s0, s1, { hole: r - 1.6, seg: 96, chamfer: 0.3 }), M.carbon, 'rotorSleeve');
   }
 
+  yield 'windings';
   // ================================================================ stator: laminations with 24 slots, four flat copper bars in each
   {
     const g = part('mguStator', vec(0, UP, 640)), bore = MGUK.rotorDia / 2 + MGUK.airGap, core = new THREE.Shape(), hole = new THREE.Path(), n = MGUK.slots;
@@ -217,6 +218,7 @@ export function buildErs(rig, crank) {
     add(g, merge(boots), M.rubber);
   }
 
+  yield 'battery';
   // ================================================================ battery case: lower plate, tub, lid
   const base = vec(0, -150, 330), top = vec(0, 215, 330);
   const flat = (d, y0, y1, bevel) => plan(outline(d), y0, y1, bevel);
@@ -277,6 +279,7 @@ export function buildErs(rig, crank) {
     add(l, merge([barY(10, Y - 1, Y + 14, { seg: 28 }).translate(-130, 0, 334)]), M.rubber);
   }
 
+  yield 'cells';
   // ================================================================ cells: four stacks of 54 thin pouches in series
   const [cw, ch, ct] = CELLS.size, run = CELLS.perStack * CELLS.pitch, STACK_Z = [486, 486 + run + 14], CY = -74.5;
   {

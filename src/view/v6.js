@@ -11,7 +11,7 @@ import { createFlames } from './flame.js';
 import * as P from './pieces.js';
 import { buildPumps, DRIVE_SLOT, WATER_INLET } from './pumps.js';
 import { buildFuelPump, buildPlumbing, PUMP_LEAN, wastegate } from './plumbing.js';
-import { buildErs } from './ers.js';
+import { ersSteps } from './ers.js';
 import { FUEL_PUMP } from '../core/pumps.js';
 
 const ROWS = [1, 0, -1].map((k) => k * V6.boreSpacing);
@@ -112,7 +112,8 @@ function headGeometry() {
 }
 
 /** `electric` adds the motor and battery ahead of the engine. */
-export function buildV6({ electric = false } = {}) {
+/** Builds the engine in steps: yields the name of the step it is about to do, so a page can show how far it is. */
+export function* v6Steps({ electric = false } = {}) {
   const rig = createRig('ApexV6');
   const { root, parts, part, add, place } = rig;
   const fill = (g, entries) => { for (const [geo, m, name] of entries) add(g, geo, m, name); };
@@ -120,6 +121,7 @@ export function buildV6({ electric = false } = {}) {
   const boltsY = (list, r, y0, y1) => merge(list.flatMap(([x, z]) => [
     hex(r, y0 + 1.2, y1).translate(x, 0, z), new THREE.CylinderGeometry(r * 1.35, r * 1.35, 1.4, 28).translate(x, y0 + 0.7, z)]));
 
+  yield 'crank';
   // ================================================================ crankshaft
   const crank = group();
   const crankG = part('crankshaft', vec(0, -95, 0), crank);
@@ -185,6 +187,7 @@ export function buildV6({ electric = false } = {}) {
     add(g, boltsY(studs, 4.2, -23.5, -17), M.bolt);
   }
 
+  yield 'gears';
   // ================================================================ gears, front of the engine
   const gears = GEARS.map((spec) => {
     const g = group();
@@ -221,6 +224,7 @@ export function buildV6({ electric = false } = {}) {
   const flames = createFlames(root);
   const cylinders = [], camshafts = [], moving = [];
   for (const bank of ['right', 'left']) {
+    yield bank === 'right' ? 'cylinders' : 'heads';
     const s = bank === 'right' ? 1 : -1;
     const B = group();
     B.rotation.z = -s * 45 * RAD;
@@ -532,6 +536,7 @@ export function buildV6({ electric = false } = {}) {
     }
   }
 
+  yield 'plenum';
   // ================================================================ plenum: a round carbon vessel on a machined tray
   {
     const g = part('plenum', vec(0, 420, 0));
@@ -568,6 +573,7 @@ export function buildV6({ electric = false } = {}) {
     add(g, merge(hard), M.carbon, 'chargePipes'); add(g, merge(soft), M.rubber); add(g, merge(clamps), M.steel);
   }
 
+  yield 'cover';
   // ================================================================ front cover over the timing gears
   {
     const g = part('frontCover', vec(0, 0, 330));
@@ -629,9 +635,10 @@ export function buildV6({ electric = false } = {}) {
     add(g, merge(solid), M.frame, 'brackets'); add(g, merge(steel), M.steel, 'studs');
   }
 
+  yield 'pumps';
   // ================================================================ pumps, pipes, cables and sensors
   moving.push(buildPumps(rig, crank));
-  if (electric) moving.push(buildErs(rig, crank));
+  if (electric) moving.push(yield* ersSteps(rig, crank));
   buildPlumbing(rig);
   // Oil to and from the turbo bearings.
   {
@@ -661,6 +668,7 @@ export function buildV6({ electric = false } = {}) {
     for (const x of [-24, -8, 8, 24]) ends.push(barZ(5.6, 183, 191, { chamfer: 0.8, seg: 30 }).translate(x, 211, 0));
     add(g, merge(soft), M.rubber, 'frontLoom'); add(g, merge(ends), M.fitting);
   }
+  yield 'turbo';
   // ================================================================ turbocharger
   const [TX, TY] = TURBO.axis, ZC = TURBO.compressorRear, ZT = ZC - TURBO.gap;
   const at = (g) => g.translate(TX, TY, 0);
@@ -835,4 +843,10 @@ export function buildV6({ electric = false } = {}) {
     place();
   }
   return { root, parts, pose, setExplode: rig.setExplode, setFlame: flames.set };
+}
+
+/** The same, all at once. */
+export function buildV6(options) {
+  const steps = v6Steps(options);
+  for (;;) { const { done, value } = steps.next(); if (done) return value; }
 }

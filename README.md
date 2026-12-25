@@ -35,7 +35,7 @@ Needs Node.js. Double-click `Start.cmd`, or:
     npm ci
     npm run dev
 
-Open http://127.0.0.1:5328. Drag to rotate, scroll to zoom, click a part to read about it. Space pauses, the arrow keys turn the crank by two degrees, Escape closes the card. English and Turkish.
+Open http://127.0.0.1:5328. Drag to rotate, scroll to zoom, click a part to read about it. The model is built in your browser, which takes a few seconds: five red lights come on as the work advances, and the engine runs when they go out. Space pauses, the arrow keys turn the crank by two degrees, Escape closes the card. English and Turkish.
 
 ## What is real
 
@@ -71,16 +71,16 @@ The motion is exact for these dimensions. Cam lobes are computed from the path o
 
 The **New view** button, or `?renderer=webgpu`, draws the same engine with WebGPU: contact shadows, reflections between parts and in the floor, and steadier edges. The standard view stays the default and opens by itself where WebGPU is missing. `?fx=base` turns the effects off; `?fx=ao,ssr,bloom` picks them.
 
-Frames per second of the V6 at 1280x720, no cap, playing:
+Frames per second of the whole power unit at 1280x720, no cap, playing:
 
 | | GTX 1050 | Intel HD 630 |
 |---|---|---|
-| Standard, whole engine | 95 | 17 |
-| New view, whole engine | 70 | 17 |
-| Standard, cut across | 73 | 16 |
-| New view, cut across | 52 | 15 |
+| Standard | 204 | 32 |
+| New view | 92 | 22 |
+| Standard, cut across | 125 | 24 |
+| New view, cut across | 60 | 19 |
 
-The whole power unit runs at 90 (standard) and 63 (new view) on the GTX 1050, and 76 and 55 when cut across. Measured with a cool chip. Once it reaches about 85 °C, the cut views fall to around 50, the new view slightly below.
+A paused engine is not drawn again until something changes, so it leaves the graphics chip alone.
 
 **Laptops with two graphics chips:** Chrome on Windows picked the slow Intel chip here. In Windows Settings, Display, Graphics, set Chrome to High performance and restart it. The tools below ask for the fast chip themselves.
 
@@ -90,6 +90,7 @@ The whole power unit runs at 90 (standard) and 63 (new view) on the GTX 1050, an
     node tools/check.mjs      # drives the app in Chrome; needs npm run dev
     node tools/gpu.mjs        # the same for the new view
     node tools/speed.mjs "?model=v6"   # uncapped fps; PLAIN=1 uses the chip Chrome picks
+    node tools/hidden.mjs     # which parts nobody can see while the engine is closed
     node tools/docs.mjs       # retakes the pictures on this page
     node tools/look.mjs hero "?deg=60&view=hero"   # saves shots/hero.png
 

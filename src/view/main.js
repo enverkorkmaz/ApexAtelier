@@ -1,9 +1,12 @@
 import * as THREE from 'three';
 import { buildStudio } from './studio.js';
 import { buildEngine } from './engine.js';
-import { buildV6 } from './v6.js';
+import { v6Steps } from './v6.js';
+import { compactSteps } from './compact.js';
+import { startLights } from './loading.js';
+import { nearFirst } from './order.js';
 import { createSection } from './section.js';
-import { highlighted } from './materials.js';
+import { MATERIALS, highlighted } from './materials.js';
 import { partsFor } from '../core/parts.js';
 import { CYLINDERS, FIRING_ORDER, cycleAngle, turboRpm } from '../core/v6.js';
 import { motorRpm, crankTorque } from '../core/ers.js';
@@ -34,16 +37,27 @@ const t = (k) => TEXT[k][lang];
 const number = (s) => (lang ? s.replace(/(\d)\.(\d)/g, '$1,$2') : s);
 const fmt = (v, d = 0) => v.toLocaleString(lang ? 'tr-TR' : 'en-GB', { minimumFractionDigits: d, maximumFractionDigits: d });
 
+const loading = startLights(lang, query.has('clean'));
+await loading.step('studio');
 // ?renderer=webgpu is a trial of the newer renderer; ?fx= picks its effects (base, ao, ssr, bloom).
 // Without WebGPU the standard view opens instead.
 const wanted = query.get('renderer') === 'webgpu', able = await navigator.gpu?.requestAdapter().catch(() => null);
 const gpu = wanted && able ? await import('./gpu/studio.js') : null;
 const studio = await (gpu?.buildStudio ?? buildStudio)($('view'), { still: query.has('deg'), footer: query.has('clean') ? 0 : 150, fx: query.get('fx') ?? 'all' });
 const { scene, camera, controls, renderer } = studio;
+// Shaders take seconds to compile. The graphics driver does that by itself while the shapes are built below.
+if (!gpu) {
+  const early = new THREE.Group(), speck = new THREE.PlaneGeometry();
+  for (const m of Object.values(MATERIALS)) early.add(new THREE.Mesh(speck, m));
+  early.add(new THREE.PointLight()); // the burn's; shaders are made for a set number of lamps
+  renderer.compile(early, camera, scene);
+  renderer.getContext().flush();
+}
 // 'unit' is the engine with its electric side; 'v6' the engine alone.
 const MODEL = ['cylinder', 'v6'].find((m) => m === query.get('model')) ?? 'unit', WHOLE = MODEL !== 'cylinder', UNIT = MODEL === 'unit';
 const PARTS = partsFor(MODEL);
-const engine = WHOLE ? buildV6({ electric: UNIT }) : buildEngine();
+const engine = WHOLE ? await loading.run(v6Steps({ electric: UNIT })) : buildEngine();
+await loading.run(compactSteps(engine.root));
 const SCALE = WHOLE ? 0.006 : 0.01; // mm to scene units
 engine.root.scale.setScalar(SCALE);
 if (WHOLE) engine.root.position.set(0, 0.1, UNIT ? -1 : 0.95); // centre the long engine over the turntable
@@ -56,9 +70,10 @@ const section = WHOLE ? createSection(engine.root, SCALE, gpu && { clip, toNode:
 
 // ?deg= freezes the crank, ?explode=, ?part=, ?view= and ?clean=1 make repeatable pictures.
 const state = {
-  deg: Number(query.get('deg') ?? 400), playing: !query.has('deg'), rpm: Number(query.get('rpm') ?? 10500),
+  deg: Number(query.get('deg') ?? 400), playing: false, rpm: Number(query.get('rpm') ?? 10500),
   explode: Number(query.get('explode') ?? 0), selected: null,
 };
+const startPlaying = !query.has('deg');
 const VIEWS = UNIT ? {
   hero: [[10.2, 4.0, 7.6], [0, 0.62, 0]], front: [[0, 2.4, 13], [0, 0.7, 0]], cross: [[2.6, 3.0, 10.4], [0, 0.55, 0.4]], rear: [[-7.6, 4.2, -10.4], [0, 0.8, -0.4]],
   top: [[0.01, 15, 3.4], [0, 0.4, 0]], side: [[14, 1.8, 0.1], [0, 0.75, 0.05]], bank: [[-9.2, 9.4, 5.2], [0.4, 0.4, 0]],
@@ -85,8 +100,23 @@ lookAt(view);
 if (query.has('clean')) document.body.classList.add('clean');
 
 const HOUSING = WHOLE ? ['block', 'head', 'liner', 'seats', 'crankcase', 'camCovers', 'coilCovers', 'sideFrames', 'mounts', 'frontCover', 'wiring', 'waterPumps', 'oilPumps', 'valveAir', 'throttles', 'plenum', 'intakeRunners', 'airSprings', ...(UNIT ? ['mguHousing', 'batteryCase'] : [])] : ['block', 'head', 'liner', 'seats'];
+// Nobody can see these while the housings are on and together, so they are skipped then. tools/hidden.mjs checks the list.
+const INSIDE = WHOLE ? ['piston', 'rings', 'pistonPin', 'bearings', 'liner', 'seats', 'intakeValves', 'exhaustValves', 'airSprings', 'fingers', 'sparkPlug',
+  ...(UNIT ? ['mguGears', 'mguRotor', 'mguStator', 'batteryCells', 'batteryBoards', 'powerElectronics', 'hvSafety', 'dcdc'] : [])] : [];
 const groupsOf = (id) => engine.parts.get(id).map((p) => p.group);
 const meshesOf = (id) => groupsOf(id).flatMap((g) => { const m = []; g.traverse((o) => o.isMesh && !o.userData.aid && m.push(o)); return m; });
+
+const INNER = 1, shade = studio.key.shadow; // drawing layer of the inside parts
+for (const id of INSIDE) for (const m of meshesOf(id)) m.layers.set(INNER);
+const shell = new THREE.Box3().setFromObject(engine.root);
+// The lamp needs a layer of its own (2, unused), or it would follow the camera's.
+shade.camera.layers.enable(2);
+shade.autoUpdate = false;
+function skipHidden(closed) {
+  const see = (layers, on) => { const was = layers.mask; if (on) layers.enable(INNER); else layers.disable(INNER); return layers.mask !== was; };
+  see(camera.layers, !closed || shell.containsPoint(camera.position));
+  return see(shade.camera.layers, !closed);
+}
 
 function select(id) {
   if (state.selected) for (const m of meshesOf(state.selected)) m.material = m.userData.own;
@@ -129,8 +159,11 @@ function drawCycle() {
   $('cycle').style.gridTemplateColumns = cells.map((c) => `minmax(0,${c.size}fr)`).join(' ');
   const cursor = el('i', null, { id: 'cursor' });
   $('cycle').replaceChildren(...cells.map((c) => { const d = el('div', c.text, { className: 'stroke' }); d.dataset.s = c.key; return d; }), cursor);
+  strokes = [...document.querySelectorAll('.stroke')];
 }
 const live = {};
+let strokes = [], written = 0;
+const write = (e, text) => { if (e.textContent !== text) e.textContent = text; };
 function drawText() {
   document.documentElement.lang = lang ? 'tr' : 'en';
   for (const e of document.querySelectorAll('[data-t]')) e.textContent = t(e.dataset.t);
@@ -156,37 +189,45 @@ function drawText() {
 
 // Playback runs from 0.1 to 1.5 cycles per second whatever the engine speed, so it is always slow motion.
 const cyclesPerSecond = () => 0.1 * 15 ** Number($('speed').value);
-function drawLive() {
-  const { deg, rpm } = state, a = K.wrap(deg);
+function drawLive(now) {
+  const { deg } = state;
+  // Numbers that run faster than ten times a second cannot be read; the marker below still moves every frame.
+  const fresh = !state.playing || now - written > 100;
+  if (fresh) { written = now; drawNumbers(K.wrap(deg)); }
   let on, at;
   if (WHOLE) {
-    live.crankTurn.textContent = `${fmt(a)}°`;
-    live.meanSpeed.textContent = `${fmt(K.meanPistonSpeed(rpm), 1)} m/s`;
-    live.peak.textContent = `${fmt(Math.abs(K.pistonAcceleration(0, rpm)) / 9.80665)} g`;
-    live.turbo.textContent = `${fmt(turboRpm(rpm))} ${lang ? 'dev/dk' : 'rpm'}`;
-    live.flow.textContent = `${fmt(K.fuelEnergyFlow(rpm))} MJ/${lang ? 'sa' : 'h'}`;
-    if (UNIT) {
-      live.motor.textContent = `${fmt(motorRpm(rpm))} ${lang ? 'dev/dk' : 'rpm'}`;
-      live.boost.textContent = `${fmt(crankTorque(rpm))} Nm`;
-    }
-    const first = CYLINDERS[FIRING_ORDER[0] - 1].firesAt;
     on = String(FIRING_ORDER.reduce((best, id) => (cycleAngle(id, deg) < cycleAngle(best, deg) ? id : best)));
-    at = K.wrap(deg - first) / 720;
+    at = K.wrap(deg - CYLINDERS[FIRING_ORDER[0] - 1].firesAt) / 720;
   } else {
-    live.crank.textContent = `${fmt(a)}°`;
-    live.speed.textContent = `${fmt(Math.abs(K.pistonVelocity(deg, rpm)), 1)} m/s`;
-    live.accel.textContent = `${fmt(Math.abs(K.pistonAcceleration(deg, rpm)) / 9.80665)} g`;
-    live.volume.textContent = `${fmt(K.cylinderVolume(deg), 1)} cc`;
-    live.inLift.textContent = `${fmt(K.valveLift('intake', deg), 1)} mm`;
-    live.exLift.textContent = `${fmt(K.valveLift('exhaust', deg), 1)} mm`;
-    live.fuel.textContent = `${fmt(K.fuelEnergyPerCycle(rpm), 2)} kJ`;
     on = K.strokeName(deg);
     at = K.wrap(deg - 360) / 720;
   }
-  $('rpmOut').textContent = `${fmt(rpm)} ${lang ? 'dev/dk' : 'rpm'}`;
-  $('speedOut').textContent = `${fmt(rpm / 120 / cyclesPerSecond())}× ${t('slower')}`;
-  for (const e of document.querySelectorAll('.stroke')) e.classList.toggle('on', e.dataset.s === on);
+  for (const e of strokes) e.classList.toggle('on', e.dataset.s === on);
   $('cursor').style.left = `${at * 100}%`;
+}
+function drawNumbers(a) {
+  const { deg, rpm } = state, turns = lang ? 'dev/dk' : 'rpm';
+  if (WHOLE) {
+    write(live.crankTurn, `${fmt(a)}°`);
+    write(live.meanSpeed, `${fmt(K.meanPistonSpeed(rpm), 1)} m/s`);
+    write(live.peak, `${fmt(Math.abs(K.pistonAcceleration(0, rpm)) / 9.80665)} g`);
+    write(live.turbo, `${fmt(turboRpm(rpm))} ${turns}`);
+    write(live.flow, `${fmt(K.fuelEnergyFlow(rpm))} MJ/${lang ? 'sa' : 'h'}`);
+    if (UNIT) {
+      write(live.motor, `${fmt(motorRpm(rpm))} ${turns}`);
+      write(live.boost, `${fmt(crankTorque(rpm))} Nm`);
+    }
+  } else {
+    write(live.crank, `${fmt(a)}°`);
+    write(live.speed, `${fmt(Math.abs(K.pistonVelocity(deg, rpm)), 1)} m/s`);
+    write(live.accel, `${fmt(Math.abs(K.pistonAcceleration(deg, rpm)) / 9.80665)} g`);
+    write(live.volume, `${fmt(K.cylinderVolume(deg), 1)} cc`);
+    write(live.inLift, `${fmt(K.valveLift('intake', deg), 1)} mm`);
+    write(live.exLift, `${fmt(K.valveLift('exhaust', deg), 1)} mm`);
+    write(live.fuel, `${fmt(K.fuelEnergyPerCycle(rpm), 2)} kJ`);
+  }
+  write($('rpmOut'), `${fmt(rpm)} ${turns}`);
+  write($('speedOut'), `${fmt(rpm / 120 / cyclesPerSecond())}× ${t('slower')}`);
 }
 
 $('look').disabled = !able;
@@ -278,6 +319,7 @@ $('export').onclick = async () => {
 };
 
 const ray = new THREE.Raycaster();
+ray.layers.enableAll();
 let down = null;
 $('view').addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
 $('view').addEventListener('pointerup', (e) => {
@@ -306,8 +348,23 @@ function pullBack(to) {
   pulled = to;
 }
 
+// Wait for all shaders side by side before the first picture instead of one after the other during it.
+await loading.step('polish');
+if (!gpu) await renderer.compileAsync(scene, camera);
+await loading.step('start');
+
+// A paused engine nobody touches is not drawn again: the last picture stays and the graphics chip rests.
+// Counted in pictures, not seconds: the new view blends several and may still be compiling during the first.
+const SETTLE = gpu ? 90 : 20;
+let left = SETTLE;
+const wake = () => { left = SETTLE; };
+for (const e of ['pointerdown', 'pointerup', 'click', 'wheel', 'keydown', 'input', 'change', 'resize', 'focus']) addEventListener(e, wake, { capture: true, passive: true });
+document.addEventListener('visibilitychange', wake);
+
+const order = nearFirst(renderer, camera, engine.root);
+scene.matrixWorldAutoUpdate = false; // done once below, after posing
 const clock = new THREE.Timer();
-let frames = 0, since = performance.now(), shown = state.explode;
+let frames = 0, since = performance.now(), shown = state.explode, drawn = '', first = 0;
 renderer.setAnimationLoop((now) => {
   clock.update(now);
   const dt = Math.min(clock.getDelta(), 0.1);
@@ -315,16 +372,26 @@ renderer.setAnimationLoop((now) => {
   shown += (state.explode - shown) * Math.min(1, dt * 7);
   if (Math.abs(state.explode - shown) < 1e-4) shown = state.explode;
   if (shown !== pulled) pullBack(shown);
+  const pose = `${state.deg} ${shown}`, posed = pose !== drawn;
+  if (!controls.update() && !posed && left <= 0) return;
+  if (posed && gpu) left = SETTLE;
+  left--;
+  drawn = pose;
   engine.setExplode(shown);
   // Closed metal hides the burn, so it shines through. Above three firings a second it softens instead of flickering.
   const firings = state.playing ? cyclesPerSecond() * (WHOLE ? 6 : 1) : 0;
   engine.setFlame({ shown: $('flame').checked, gain: Math.min(1, 3 / Math.max(firings, 1e-3)), through: WHOLE && $('housing').checked && !section.active() });
   engine.pose(state.deg);
-  if (section) { engine.root.updateMatrixWorld(true); section.update(); }
-  drawLive();
-  controls.update();
+  scene.updateMatrixWorld();
+  section?.update();
+  // Turning the camera does not move a shadow.
+  const lit = section ? skipHidden($('housing').checked && shown === 0 && !section.active()) : false;
+  if (posed || lit || left > 0) shade.needsUpdate = true;
+  order();
+  drawLive(now);
   studio.render();
   if (++frames && now - since > 1000) { window.__apex.fps = (frames * 1000) / (now - since); frames = 0; since = now; }
-  window.__apex.ready = true;
+  // The new view needs a few pictures before its reflections settle. The engine starts when the lights go out.
+  if (first++ === (gpu ? 12 : 1)) loading.out().then(() => { state.playing = startPlaying; drawText(); window.__apex.ready = true; });
 });
-window.__apex = { THREE, section, MODEL, engine, studio, state, exportGlb, core: K, ready: false, fps: 0 };
+window.__apex = { THREE, section, MODEL, engine, studio, state, exportGlb, core: K, inside: INSIDE, wake, ready: false, fps: 0 };
