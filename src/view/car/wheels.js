@@ -17,34 +17,56 @@ const around = (n, f) => merge(Array.from({ length: n }, (_, i) => f(i).rotateX(
 
 function tyre({ dia, tread, rim, bead }) {
   const R = dia / 2, h = tread / 2, c = rim / 2, b = bead / 2;
-  const outer = curve([[R, 0], [R - 0.3, h * 0.45], [R - 1.2, h * 0.9], [R - 6, h + 3], [R - 26, h + 13], [R - 58, Math.max(h + 20, b + 8)], [R - 88, Math.max(h + 18, b + 7)], [246, b + 3], [234, b - 3]], 34);
-  const inner = curve([[234, b - 22], [250, b - 17], [R - 88, b - 3], [R - 50, h + 8], [R - 22, h], [R - 15, h * 0.85], [R - 15, h * 0.45], [R - 15, 0]], 24);
+  const outer = curve([[R, 0], [R - 0.3, h * 0.42], [R - 1.6, h * 0.8], [R - 5, h - 3], [R - 15, h + 7], [R - 32, h + 15], [R - 58, Math.max(h + 20, b + 8)], [R - 88, Math.max(h + 18, b + 7)], [246, b + 3], [234, b - 3]], 26);
+  const inner = curve([[234, b - 22], [250, b - 17], [R - 88, b - 3], [R - 50, h + 8], [R - 22, h], [R - 15, h * 0.85], [R - 15, h * 0.45], [R - 15, 0]], 14);
   const half = [...outer, ...inner], full = [...half, ...half.slice(1, -1).reverse().map(([r, a]) => [r, -a])];
   const side = (r) => { const i = outer.findIndex(([q]) => q < r), [p, q] = [outer[i - 1], outer[i]]; return p[1] + ((q[1] - p[1]) * (r - p[0])) / (q[0] - p[0]); };
   const band = (r0, r1) => [...range(4, (s) => { const r = r0 + (r1 - r0) * s; return [r, side(r) + 0.7]; }), ...range(4, (s) => { const r = r1 + (r0 - r1) * s; return [r, side(r) - 1]; })];
   return {
-    body: spun([...full, full[0]].map(([r, a]) => [r, a + c]), 160),
-    mark: merge([0, 1].flatMap((k) => [[R - 53, R - 47], [R - 75, R - 72.5]].map(([a, d]) => { const p = band(a, d); return spun([...p, p[0]].map(([r, q]) => [r, q + c]), 72, 0.35 + k * Math.PI, 2.1); }))),
+    body: spun([...full, full[0]].map(([r, a]) => [r, a + c]), 144),
+    // Broken ring and the size in plain figures; drawn once for each side of the car, so that both can be read.
+    marks: [1, -1].map((k) => merge([
+      ...[0, 1].flatMap((e) => [[R - 50, R - 45]].map(([a, d]) => { const p = band(a, d); return spun([...p, p[0]].map(([r, q]) => [r, q + c]), 72, e * Math.PI - 0.85, 1.7); })),
+      ...[0, 1].map((e) => lettering(`${tread}/${dia}-18`, R - 47, 21, (r) => side(r) + c, e * Math.PI, -k))])),
   };
+}
+
+/** Strokes of the few signs a tyre's size needs, in a box 0.6 wide and 1 high. */
+const SIGNS = (() => {
+  const O = (x, y, a, b, from, to, n = 14) => range(n, (u) => { const t = (from + (to - from) * u) * TAU; return [x + a * Math.sin(t), y + b * Math.cos(t)]; });
+  return {
+    0: [O(0.3, 0.5, 0.26, 0.46, 0, 1, 24)], 2: [[...O(0.3, 0.7, 0.26, 0.26, -0.22, 0.36), [0.05, 0.04], [0.56, 0.04]]], 3: [O(0.28, 0.74, 0.24, 0.22, -0.2, 0.5), O(0.28, 0.28, 0.27, 0.25, 0, 0.7)],
+    5: [[[0.52, 0.96], [0.1, 0.96], [0.07, 0.54], ...O(0.29, 0.33, 0.27, 0.29, -0.08, 0.7)]], 7: [[[0.04, 0.96], [0.56, 0.96], [0.2, 0.04]]], 1: [[[0.12, 0.78], [0.32, 0.96], [0.32, 0.04]]],
+    8: [O(0.3, 0.73, 0.22, 0.23, 0, 1, 20), O(0.3, 0.27, 0.26, 0.24, 0, 1, 20)], '/': [[[0.06, 0], [0.5, 1]]], '-': [[[0.1, 0.48], [0.5, 0.48]]],
+  };
+})();
+/** A line of signs around the axle on a wall that lies `at(r)` outboard, its middle at the angle `turn`. k: 1 or -1, the way it reads. */
+function lettering(text, r0, high, at, turn, k) {
+  const step = high * 0.82, wide = high * 0.075, all = [];
+  [...text].forEach((sign, i) => SIGNS[sign].forEach((line) => {
+    const pts = line.map(([x, y]) => [(i - text.length / 2) * step + x * high, (y - 0.5) * high]);
+    all.push(solid(pts.map(([x, y], j) => {
+      const [a, b] = [pts[Math.max(0, j - 1)], pts[Math.min(pts.length - 1, j + 1)]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = [-(b[1] - a[1]) / l * wide, (b[0] - a[0]) / l * wide];
+      return [[1, -1], [1, 0.6], [-1, 0.6], [-1, -1]].map(([s, h]) => { const r = r0 + y + n[1] * s, q = turn + (k * (x + n[0] * s)) / r0; return [CAR.XPU + 200 - r * Math.sin(q), at(r) + h, 90 + r * Math.cos(q)]; });
+    })));
+  }));
+  return merge(all);
 }
 
 function rim({ rim: W }) {
   const barrel = [[248, 0], [248, 8], [240, 11], [233, 14], [231, 18], [230, 46], [222, 52], [205, 70], [204, W * 0.52], [212, W - 74], [228, W - 56], [231, W - 44], [231, W - 18], [233, W - 14], [240, W - 11], [248, W - 8], [248, W]];
   const inside = [[242, W], [236, W - 6], [226, W - 14], [225, W - 40], [206, W - 74], [198, W * 0.52], [199, 70], [216, 48], [224, 42], [225, 14], [236, 7], [242, 0]];
   const hub = W - 96;
-  const body = [spun([...barrel, ...inside, barrel[0]], 160), ring(36, 74, hub - 16, hub + 16, 2)];
-  // Ten forked spokes from the middle to the barrel.
-  const spoke = [];
-  for (const s of [-1, 1]) spoke.push(solid(range(10, (u) => {
-    const r = 66 + 146 * u, a = s * (0.035 + 0.13 * u ** 1.5), w = 11 - 3 * u, x = hub + 14 * Math.sin(u * 2.2) + 26 * u * u, t = 12 - 5 * u;
-    return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([p, q]) => { const b = a + (p * w * 0.5) / r; return [CAR.XPU + 200 - r * Math.sin(b), x + q * t, 90 + r * Math.cos(b)]; });
+  const body = [spun([...barrel, ...inside, barrel[0]], 128), ring(36, 74, hub - 16, hub + 16, 2)];
+  // Ten forked spokes, open to the outside: slim, rounded, dished from the nut out to the edge of the barrel.
+  const spoke = [], loop = range(13, (q) => { const a = ((q * 13) / 14) * TAU, c = Math.cos(a), t = Math.sin(a); return [Math.sign(c) * Math.abs(c) ** 0.7, Math.sign(t) * Math.abs(t) ** 0.7]; });
+  for (const s of [-1, 1]) spoke.push(solid(range(11, (u) => {
+    const r = 58 + 170 * u, a = s * (0.02 + 0.135 * Math.max(0, u - 0.18) ** 0.9), w = 6.6 - 1.4 * u + 7 * Math.max(0, u - 0.82) ** 1.2 * 5, x = hub + 6 + 26 * u ** 1.6 + 16 * Math.sin(Math.PI * Math.min(1, u * 1.1)) * (1 - u), t = 14 - 5 * u;
+    return loop.map(([p, q]) => { const b = a + (p * w) / r; return [CAR.XPU + 200 - r * Math.sin(b), x + q * t, 90 + r * Math.cos(b)]; });
   })));
-  body.push(around(10, () => merge(spoke.map((g) => g.clone()))));
-  // Outboard cover: a thin dished disc, open around the nut.
-  const dish = (r) => W - 26 + 17 * (r / 226) ** 2 - 12 * Math.exp(-(((r - 120) / 26) ** 2));
-  const cover = [...range(20, (s) => { const r = 92 + 132 * s; return [r, dish(r) + 1.2]; }), ...range(20, (s) => { const r = 224 - 132 * s; return [r, dish(r) - 1.2]; })];
+  body.push(around(10, () => merge(spoke.map((g) => g.clone()))), spun([[40, hub + 22], [60, hub + 20], [70, hub + 12], [70, hub - 8], [40, hub - 8], [40, hub + 22]], 96));
   const nut = [ring(20, 38, hub + 15, hub + 30, 3, 48), around(6, () => new THREE.BoxGeometry(26, 9, 12).translate(hub + 40, 28, 0)), spun([[19, hub + 28], [30, hub + 28], [26, hub + 58], [19, hub + 58], [19, hub + 28]], 48)];
-  return { body: merge(body), cover: spun([...cover, cover[0]], 128), nut: merge(nut), hub };
+  return { body: merge(body), nut: merge(nut), hub };
 }
 
 function brake(front) {
@@ -78,7 +100,7 @@ export function* wheelSteps({ part, add, root }) {
     const axleShaft = merge([ring(27, 46, -14, 60, 2), ring(24, 50, 100, shapes.rim.hub - 16, 2), ring(40, 58, 58, 104, 2), cyl(17, 58, shapes.rim.hub + 62, 32)]);
     // Drum: the carbon shell between brake and rim, with the scoop that feeds it cooling air.
     const drumR = front ? 192 : 172, end = front ? 148 : 152;
-    const drum = merge([spun([[drumR - 3, -30], [drumR, -30], [drumR, end - 8], [drumR - 8, end], [118, end + 2], [118, end - 1], [drumR - 9, end - 3], [drumR - 3, end - 9], [drumR - 3, -30]], 128),
+    const drum = merge([spun([[drumR - 3, -30], [drumR, -30], [drumR, end - 8], [drumR - 8, end], [118, end + 3], [72, end + 1], [72, end - 2], [118, end], [drumR - 9, end - 3], [drumR - 3, end - 9], [drumR - 3, -30]], 128),
       drumBack(drumR, front ? [[L.upper, 72, 21], [L.lower, 98, 21], [L.track, 72, 18]] : [[L.upper, 102, 21], [L.lower, 102, 21], [L.track, 72, 18]], hub)]);
     const W = (x, y, z) => [CAR.XPU + 200 - z, x, y + 90]; // wheel coordinates to car coordinates, for the free-form helpers
     const scoop = bend(front ? [W(-40, 74, 245), W(-42, 68, 188), W(-34, 56, 130), W(-22, 42, 90)] : [W(-46, 60, 245), W(-48, 54, 185), W(-38, 40, 130), W(-24, 26, 95)], (u) => 46 - 8 * u, { n: 24, seg: 32, flat: front ? [0.68, 1.12] : [0.62, 1.35], wall: 2.5 });
@@ -97,15 +119,15 @@ export function* wheelSteps({ part, add, root }) {
       const spin = new THREE.Group(); wheel.add(spin);
       const X = front ? -160 : 260, out = (d, up = 0) => vec(X, k * d, up);
       const P = { tyre: part('tyres', out(1180), spin), rim: part('rims', out(860), spin), brake: part('brakes', out(560), spin), still: part('brakes', out(560), wheel), upright: part('uprights', out(360), wheel), drum: part('brakeDucts', out(700), wheel) };
-      add(P.tyre, shapes.tyre.body, M.tyre, 'tyre'); add(P.tyre, shapes.tyre.mark, M.sign, 'tyreMark');
-      add(P.rim, shapes.rim.body, M.rim, 'rim'); add(P.rim, shapes.rim.cover, M.shade, 'wheelCover'); add(P.rim, shapes.rim.nut, M.orange, 'wheelNut');
+      add(P.tyre, shapes.tyre.body, M.tyre, 'tyre'); add(P.tyre, shapes.tyre.marks[k > 0 ? 0 : 1], M.sign, 'tyreMark');
+      add(P.rim, shapes.rim.body, M.rim, 'rim'); add(P.rim, shapes.rim.nut, M.orange, 'wheelNut');
       add(P.brake, shapes.brake.disc, M.brake, 'brakeDisc'); add(P.brake, shapes.brake.holes, M.rubber, 'discHoles'); add(P.brake, shapes.brake.bell, M.titanium, 'discBell');
       add(P.still, shapes.brake.caliper, M.billet, 'caliper'); add(P.still, shapes.brake.pads, M.brake, 'pads');
       add(P.upright, upright, M.frame, 'upright'); add(P.upright, axleShaft, M.steel, 'axle');
-      add(P.drum, drum, M.carbon, 'drum'); add(P.drum, scoop, M.carbon, 'brakeScoop'); add(P.drum, fins, M.carbon, 'drumFins');
+      add(P.drum, drum, M.drum, 'drum'); add(P.drum, scoop, M.skin, 'brakeScoop'); add(P.drum, fins, M.drum, 'drumFins');
 
       // Arms: each hangs on its inner joint and follows the outer one.
-      const arms = [], hang = (id, inner, outer, chord, thick, up, m = M.carbon, offset = out(0)) => {
+      const arms = [], hang = (id, inner, outer, chord, thick, up, m = M.skin, offset = out(0)) => {
         const g = part(id, offset, mirror), pivot = new THREE.Group(), a = v3(inner), b = v3(outer);
         g.add(pivot); pivot.position.copy(a);
         const shape = strut(inner, outer, chord, thick, { up, taper: ARM_TAPER });
@@ -118,9 +140,9 @@ export function* wheelSteps({ part, add, root }) {
       };
       const id = front ? 'frontSuspension' : 'rearSuspension', off = vec(0, 0, 0);
       const chord = front ? 88 : 92, tilt = front ? 0.1 : 0.06;
-      const high = front ? 64 : chord, upA = hang(id, L.upper.in[0], L.upper.out, high, 21, tilt, M.carbon, off), upB = hang(id, L.upper.in[1], L.upper.out, high, 21, tilt, M.carbon, off);
-      const loA = hang(id, L.lower.in[0], L.lower.out, chord, 21, tilt, M.carbon, off), loB = hang(id, L.lower.in[1], L.lower.out, chord, 21, tilt, M.carbon, off);
-      const tr = hang(front ? 'steering' : id, L.track.in, L.track.out, 62, 18, tilt, M.carbon, off), pr = hang(id, L.push.in, L.push.out, 52, 23, 0, M.carbon, off);
+      const high = front ? 64 : chord, upA = hang(id, L.upper.in[0], L.upper.out, high, 21, tilt, M.skin, off), upB = hang(id, L.upper.in[1], L.upper.out, high, 21, tilt, M.skin, off);
+      const loA = hang(id, L.lower.in[0], L.lower.out, chord, 21, tilt, M.skin, off), loB = hang(id, L.lower.in[1], L.lower.out, chord, 21, tilt, M.skin, off);
+      const tr = hang(front ? 'steering' : id, L.track.in, L.track.out, 62, 18, tilt, M.skin, off), pr = hang(id, L.push.in, L.push.out, 52, 23, 0, M.skin, off);
       sides.push({ axle, k, mirror, wheel, corner, spin, low, top, hub, track: v3(L.track.out), push: v3(L.push.out), upA, upB, loA, loB, tr, pr, lower: L.lower });
     }
   }

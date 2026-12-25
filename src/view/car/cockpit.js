@@ -21,7 +21,7 @@ export function* cockpitSteps({ part, add }) {
     const a = line[Math.max(0, i - 1)], b = line[Math.min(70, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; // towards the driver
     return curve([[0, 0], [w * 0.4, 0], [w * 0.8, h * 0.06], [w, h * 0.3], [w * 1.02, h * 0.7], [w * 0.99, h]], 26).map(([y, u]) => [x + n[0] * u, y, z + n[1] * u]);
   });
-  add(seat, sheet(mirrored(rows), 5, { from: [1200, 0, 700] }).clone(), M.carbon, 'seat');
+  add(seat, sheet(mirrored(rows), 5, { from: [1200, 0, 700] }).clone(), M.drum, 'seat');
   const pads = rows.slice(6, 62).map((r) => r.slice(0, 13)), lift = (d) => pads.map((r) => r.map(([x, y, z]) => [x - d * 0.6, y, z + d]));
   add(seat, sheet(mirrored(lift(9)), 7, { from: [1200, 0, 900] }), M.fabric, 'seatPad');
   // Six belts meet at one buckle.
@@ -46,6 +46,10 @@ export function* cockpitSteps({ part, add }) {
   add(turn, merge(range(14, (u) => new THREE.SphereGeometry(2.6, 12, 8).translate(-46 + 92 * u, 51, 11))), M.lamp, 'shiftLights');
   const knob = (x, y, r, h) => barZ(r, 8, 8 + h, { seg: 32, chamfer: 1 }).translate(x, y, 0);
   add(turn, merge([knob(-28, -26, 13, 12), knob(28, -26, 13, 12), knob(0, -44, 12, 12)]), M.billet, 'wheelDials');
+  // Coloured collars tell the dials apart by feel and by sight.
+  const collar = (x, y, r) => barZ(r + 3.2, 9, 13, { seg: 40, hole: r + 0.4 }).translate(x, y, 0);
+  add(turn, collar(-28, -26, 13), M.orange, 'wheelCollars'); add(turn, collar(28, -26, 13), M.fitting, 'wheelCollars'); add(turn, collar(0, -44, 12), M.sign, 'wheelCollars');
+  add(turn, merge([[-28, -26, 13], [28, -26, 13], [0, -44, 12]].map(([x, y, r]) => slab(poly([[x - 1.2, y], [x + 1.2, y], [x + 1.2, y + r - 1], [x - 1.2, y + r - 1]]), 19.5, 21.5, 0.4))), M.plastic, 'wheelPointers');
   const dots = [[-72, 40], [-76, 22], [-74, 4], [-70, -14], [72, 40], [76, 22], [74, 4], [70, -14], [-58, -40], [58, -40], [-34, -52], [34, -52]];
   [M.orange, M.sign, M.fitting, M.board].forEach((m, k) => add(turn, merge(dots.filter((_, i) => i % 4 === k).map(([x, y]) => knob(x, y, 5.6, 6))), m, 'wheelButtons'));
   add(turn, merge([1, -1].flatMap((k) => [slab(poly([[k * 40, 6], [k * 104, 14], [k * 112, 34], [k * 98, 42], [k * 40, 26]]), -34, -31, 0.6), slab(poly([[k * 44, -20], [k * 92, -34], [k * 96, -16], [k * 44, -4]]), -40, -37, 0.6)])), M.carbon, 'wheelPaddles');
@@ -67,7 +71,7 @@ export function* cockpitSteps({ part, add }) {
 
   // Headrest: one removable piece around the back and both sides of the helmet.
   const head = part('headrest', vec(0, 0, 760)), bow = curve([[1366, 214, 0], [1440, 216, 0], [1530, 214, 0], [1604, 206, 0], [1650, 160, 0], [1660, 84, 0], [1660, 0, 0]], 40);
-  add(head, merge([1, -1].map((k) => { const g = solid(bow.map(([x, y], i) => { const [a, b] = [bow[Math.max(0, i - 1)], bow[Math.min(40, i + 1)]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = [(b[1] - a[1]) / l, -(b[0] - a[0]) / l], z1 = 668 + 14 * Math.min(1, (x - 1366) / 160), z0 = 548 + 10 * Math.max(0, (x - 1600) / 80); return curve([[0, z0], [0, z0], [0, z0], [0, z1], [0, z1], [20, z1 + 3], [95, z1], [95, z1], [95, z0], [95, z0], [50, z0], [0, z0]], 28).slice(0, -1).map(([d, z]) => [x + n[0] * d, y + n[1] * d, z]); }), { free: true }); return k > 0 ? g : other(g); })), M.fabric, 'headrest');
+  add(head, merge([1, -1].map((k) => { const g = solid(bow.map(([x, y], i) => { const [a, b] = [bow[Math.max(0, i - 1)], bow[Math.min(40, i + 1)]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = [(b[1] - a[1]) / l, -(b[0] - a[0]) / l], s = Math.min(1, Math.max(0, (x - 1366) / 130)), e = s * s * (3 - 2 * s), wide = 40 + 55 * e, z1 = 648 + 34 * e, z0 = 562 - 14 * e + 10 * Math.max(0, (x - 1600) / 80), h = z1 - z0; return curve([[0, z0 + 8], [0, z0 + h * 0.45], [0, z1 - 16], [0, z1 - 2], [14, z1 + 3], [wide * 0.6, z1 + 5], [wide - 8, z1], [wide, z1 - 6], [wide, z1 - 22], [wide - 3, z0 + h * 0.45], [wide, z0 + 6], [wide - 8, z0], [wide * 0.5, z0], [6, z0], [0, z0 + 8]], 40).slice(0, -1).map(([d, z]) => [x + n[0] * d, y + n[1] * d, z]); }), { free: true }); return k > 0 ? g : other(g); })), M.fabric, 'headrest');
 
   // Fuel cell: a rubber bag in a carbon shell, slanted in front to follow the driver's back, with a bay for the oil tank.
   const fuel = part('fuelCell', vec(0, 0, 1000)), H = FUEL_CELL.half, [a, b, c, d] = FUEL_CELL.side;

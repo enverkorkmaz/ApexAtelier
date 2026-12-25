@@ -5,7 +5,7 @@ import { RAD } from '../../core/spec.js';
 import { MATERIALS as M } from '../materials.js';
 import { TAU, aim, barZ, lathe, merge, pipe, slab, poly } from '../shapes.js';
 import { gearGeometry } from '../pieces.js';
-import { net, mirrored, sheet, bend, deck, range, track, other } from './surface.js';
+import { net, mirrored, sheet, solid, bend, range, track, other } from './surface.js';
 
 const zOf = (x) => CAR.XPU + 200 - x;
 /** Bar along the car between two X stations at [Y, Z]. */
@@ -155,7 +155,10 @@ export function* gearboxSteps({ part, add }) {
   // Crash structure with the rear light, and the fairing over it.
   const crash = part('crashStructure', vec(1150, 0, 0));
   add(crash, sheet(mirrored(net([...CRASH, { x: 4118, p: CRASH.at(-1).p.map(([y, z]) => [y * 0.8, 299 + (z - 299) * 0.8]) }], 60, 40)), 5), M.livery, 'crashStructure');
-  add(crash, deck({ x: [4108, 4138], inner: () => -30, outer: () => 30, top: () => 326, base: () => 272, n: 2, m: 2 }), M.lamp, 'rearLight');
+  add(crash, frame(4100, 4134, 34, 38), M.shade, 'rearLightHousing');
+  // Lamps in a ring, as on the real unit; how many is our choice.
+  const led = (y, z) => frame(4133, 4138.5, 3.6, 3.6, y, z);
+  add(crash, merge([...[1, -1].flatMap((k) => [...range(5, (u) => led(k * 26, 279 + 40 * u)), ...range(4, (u) => led(-17 + 34 * u, 299 + k * 30))])]), M.lamp, 'rearLight');
 
   // Tailpipe: from the turbo over the gearbox and out under the wing.
   const tail = part('exhaustTail', vec(700, 0, 420)), h = track([[2718, 275], [2850, 326], [2950, 402], [3050, 448], [3130, 464], [3300, 468], [3440, 466], [3796, 466]]);
@@ -163,4 +166,6 @@ export function* gearboxSteps({ part, add }) {
   add(tail, merge([2724, 3240].map((x) => bandAt(x, h, x < 2800 ? 58.6 : 62)).concat(other(bend([[3560, 57, 452], [3580, 72, 440], [3590, 80, 436]], 6, { n: 10, seg: 12 })), bend([[3560, 57, 452], [3580, 72, 440], [3590, 80, 436]], 6, { n: 10, seg: 12 }))), M.titanium, 'exhaustBands');
   return { pose: (s) => { for (const f of moving) f(s); } };
 }
+/** Block with rounded corners, seen from behind. */
+function frame(x0, x1, w, h, y = 0, z = 299) { const at = (x, k) => range(27, (u) => { const a = u * (27 / 28) * 2 * Math.PI, c = Math.cos(a), s = Math.sin(a); return [x, y + (w - k) * Math.sign(c) * Math.abs(c) ** 0.4, z + (h - k) * Math.sign(s) * Math.abs(s) ** 0.4]; }), r = Math.min(3, w / 3); return solid([at(x0, 0), at(x1 - r, 0), at(x1 - r * 0.3, r * 0.3), at(x1, r)]); }
 function bandAt(x, h, r) { const a = place([x, 0, h(x)[0]]), b = place([x + 12, 0, h(x + 12)[0]]); return pipe([new THREE.Vector3(...a), new THREE.Vector3(...b)], { r: r + 1.2, wall: 1.8, side: [1, 0, 0], seg: 64 }); }

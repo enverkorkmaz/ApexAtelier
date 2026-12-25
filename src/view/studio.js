@@ -57,7 +57,7 @@ export function fillStudio(renderer, canvas, { environment, paper }) {
     camera.near = 0.05; controls.minDistance = 0.25;
     camera.updateProjectionMatrix();
   };
-  return { renderer, scene, camera, controls, floor, key, stage };
+  return { renderer, scene, camera, controls, floor, key, sweep, stage };
 }
 
 export function frameCamera({ renderer, camera }, footer) {

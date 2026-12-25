@@ -14,8 +14,8 @@ const ease = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t *
 /** Half section from the bottom middle over the side to the top middle: half width, lower and upper edge. */
 const keel = (x, w, z0, z1, { low = 0.7, high = 0.62, crown = 0 } = {}) => ({ x, p: [[0, z0], [w * low * 0.55, z0], [w * low, z0], [w, z0 + (z1 - z0) * 0.16], [w, z0 + (z1 - z0) * 0.5], [w, z1 - (z1 - z0) * 0.16], [w * high, z1 - crown], [w * high * 0.5, z1], [0, z1]] });
 export const NOSE = [
-  { x: -1246, p: Array(9).fill([0, 166]) },
-  keel(-1246, 58, 150, 186), keel(-1240, 100, 132, 204), keel(-1205, 124, 126, 218), keel(-1080, 122, 130, 266), keel(-900, 124, 146, 344),
+  { x: -1246, p: Array(9).fill([0, 162]) },
+  keel(-1246, 34, 148, 178), keel(-1238, 66, 134, 194), keel(-1212, 92, 127, 212), keel(-1160, 108, 126, 234), keel(-1060, 116, 132, 276), keel(-900, 122, 146, 344),
   keel(-640, 134, 178, 432), keel(-380, 148, 214, 508), keel(-220, 160, 234, 546), keel(-141, 165, 243, 562),
 ];
 /** Survival cell. The last point of each half section is the rim of the cockpit opening; 0 closes it. */
@@ -121,14 +121,44 @@ export function* bodySteps({ part, add }) {
   const vec = (X, Y, Z) => new THREE.Vector3(Y, Z, -X); // where a part goes when taken apart, in car directions
   const tub = part('survivalCell', vec(0, 0, 0)), nose = part('nose', vec(-1000, 0, 0));
   add(nose, sheet(mirrored(net(NOSE, 90, 44)), 4.5), M.livery, 'nose');
-  add(tub, sheet(mirrored(net(CELL, 190, 44)), 7), M.livery, 'survivalCell');
+  add(tub, sheet(mirrored(net(CELL, 140, 40)), 7), M.livery, 'survivalCell');
   // Bulkhead between the driver's back and the fuel cell.
-  add(tub, sheet(range(20, (u) => range(30, (v) => [1482 + 226 * u, (2 * v - 1) * (252 + 62 * Math.sin(Math.min(1, u * 2.2) * 1.571)), 200 + 412 * u])), 5, { from: [2200, 0, 0] }), M.carbon, 'bulkhead');
+  add(tub, sheet(range(20, (u) => range(30, (v) => { const x = 1482 + 226 * u, z = 200 + 412 * u, half = 252 + 62 * Math.sin(Math.min(1, u * 2.2) * 1.571), room = cellHalf(x, z) - 14; return [x, (2 * v - 1) * (room > 150 ? Math.min(half, room) : half), z]; })), 5, { from: [2200, 0, 0] }), M.skin, 'bulkhead');
 
   yield 'body';
-  const skin = sheet(net(POD, 130, 60).map((row) => row.map(([x, y, z]) => [x, x < 2060 ? Math.max(y, cellHalf(x, z) - 1) : y, z])), (u) => 4 + 9 * Math.exp(-u * 60), { from: [2000, 0, 300] });
+  // Where the pod meets the cell it runs a few millimetres into the wall and ends there.
+  const meet = (row) => {
+    if (row[0][0] >= 2060) return row;
+    const depth = row.map(([x, y, z]) => y - cellHalf(x, z)), first = depth.findIndex((d) => d > 0), last = depth.findLastIndex((d) => d > 0);
+    if (first < 0) return row.map(([x, y, z]) => [x, Math.max(y, cellHalf(x, z) - 5), z]);
+    const at = (i, j) => { const v = depth[i] / (depth[i] - depth[j]), p = mix(row[i], row[j], v); return (n) => [p[0], cellHalf(p[0], p[2]) - Math.min(n, 5), p[2]]; };
+    const start = first > 0 && at(first, first - 1), stop = last < row.length - 1 && at(last, last + 1);
+    return row.map((p, i) => (i < first ? start((5 * (first - i)) / first) : i > last ? stop((5 * (i - last)) / (row.length - 1 - last)) : p));
+  };
+  const pod = net(POD, 130, 60).map(meet), skin = sheet(pod, 4, { from: [2000, 0, 300] });
   const right = part('sidepods', vec(0, 900, 100)), left = part('sidepods', vec(0, -900, 100));
   add(right, skin, M.livery, 'sidepod'); add(left, other(skin), M.livery, 'sidepod');
+  // Rounded lip around the mouth, and the duct that leads its air to the coolers.
+  const mouth = pod[0], heart = [0, 1, 2].map((c) => mouth.reduce((q, p) => q + p[c], 0) / mouth.length);
+  // Only the free edge gets the lip; its two ends run straight into the cell's wall.
+  const free = mouth.filter(([x, y, z]) => y > cellHalf(x, z) + 1), lipPath = [mouth[0], ...free, mouth.at(-1)];
+  const bead = bend(lipPath.map((p) => { const d = [heart[1] - p[1], heart[2] - p[2]], l = Math.hypot(...d); return [p[0] + 3, p[1] + (d[0] / l) * 3, p[2] + (d[1] / l) * 5]; }), 9.5, { n: 120, seg: 20 });
+  add(right, bead, M.livery, 'sidepodLip'); add(left, other(bead), M.livery, 'sidepodLip');
+  const throat = net(POD, 130, 60).filter((r) => r[30][0] < 1536).map((r) => {
+    const c = [0, 1, 2].map((k) => r.reduce((q, p) => q + p[k], 0) / r.length), wall = (x, z) => Math.max(cellHalf(x, z) + 4, 296 + 102 * ease(1240, 1390, x));
+    const ring = r.map(([x, y, z]) => { const d = [c[1] - y, c[2] - z], l = Math.hypot(...d) || 1; return [x + 16, y + (d[0] / l) * 15, z + (d[1] / l) * 15]; }), [a, b] = [ring.at(-1), ring[0]];
+    return [...ring, ...range(12, (v) => mix(a, b, v)).slice(1)].map(([x, y, z]) => {
+      const w = Math.max(y, wall(x, z)); // moved out from the cell: keep under the skin at the new place
+      if (w === y) return [x, y, z];
+      const at = r.slice(1).flatMap(([, y1, z1], i) => { const [, y0, z0] = r[i]; return (y0 <= w) !== (y1 <= w) ? [z0 + ((z1 - z0) * (w - y0)) / (y1 - y0)] : []; });
+      return at.length < 2 ? [x, w, z] : [x, w, clamp(z, Math.min(...at) + 13, Math.max(...at) - 13)];
+    });
+  });
+  // A fine grille at its end keeps stones off the coolers.
+  const mouthEnd = throat.at(-1), grille = solid([mouthEnd, mouthEnd.map(([x, y, z]) => [x + 3, y, z])], { free: true });
+  add(right, grille, M.grille, 'sidepodGrille'); add(left, other(grille), M.grille, 'sidepodGrille');
+  const duct = sheet(throat.filter((_, i) => i % 2 === (throat.length - 1) % 2), 2.5, { loop: true });
+  add(right, duct, M.drum, 'sidepodDuct'); add(left, other(duct), M.drum, 'sidepodDuct');
   // Lower fairing: closes the space between the cell, the floor and the sidepod in front of the battery.
   const path = curve([[1436, 0, 178], [1436, 150, 178], [1436, 262, 188], [1500, 288, 192], [1600, 322, 190], [1700, 366, 120], [1770, 410, 88], [1840, 444, 78]], 60);
   const apron = sheet(path.map(([X, Y, most]) => { const low = under(X, Y) + 5, top = Y < 270 ? Math.min(most, cellFloor(X, Y) + 2) : most; return range(10, (v) => [X, Y, low + (top - low) * v]); }), 3, { from: [2200, 0, 100] });
@@ -144,7 +174,7 @@ export function* bodySteps({ part, add }) {
     holes.push(leaf(i + 1, 4, 47, 12, () => -1, () => 0.7));
     gills.push(leaf(i, 4, 46, 14, (u) => -1 + 6.4 * u ** 1.4, (u, v) => 0.4 + (6.8 * u ** 1.4 + 0.6) * Math.min(1, 6 * Math.min(v, 1 - v) + 0.25)));
   }
-  add(cover, both(merge(holes)), M.rubber, 'coverGillHoles'); add(cover, both(merge(gills)), M.carbon, 'coverGills');
+  add(cover, both(merge(holes)), M.rubber, 'coverGillHoles'); add(cover, both(merge(gills)), M.skin, 'coverGills');
   // The roll structure's rounded face, between the cover's front rim and the mouth of the airbox.
   // The outline from the lower left foot over the top to the right one, closed along the bottom, matched by angle to the mouth.
   const hull = over[0].map(([, y, z]) => [y, z]), hit = (t) => {
@@ -166,17 +196,17 @@ export function* bodySteps({ part, add }) {
   add(hoop, sheet(range(60, (s) => {
     const [x, z, turn] = line(s), a = turn * 78 * (Math.PI / 180), k = ease(0, 0.5, s), m = ease(0.35, 1, s);
     return range(72, (t) => { const [y, h] = mix(MOUTH(t).map((v, i) => (i ? v - 872 : v)), THROAT(t).map((v, i) => (i ? v - 868 : v)), k), w = 2 * Math.PI * (t - 0.25), q = mix([y, h], [INTAKE.r * Math.cos(w), INTAKE.r * Math.sin(w)], m); return [x + q[1] * Math.sin(a), q[0], z + q[1] * Math.cos(a)]; });
-  }), 3, { loop: true }), M.carbon, 'airbox');
+  }), 3, { loop: true }), M.skin, 'airbox');
 
   yield 'floor';
   const floor = part('floor', vec(0, 0, -560)), H = FLOOR.half, B = FLOOR.bib;
   const base = (x, y) => under(x, Math.abs(y));
-  const lay = (g) => add(floor, both(g), M.carbon, 'floor');
+  const lay = (g) => add(floor, both(g), M.skin, 'floor');
   // The power unit and the gearbox reach down to the reference plane, so the floor is open in the middle there.
   const gap = table([[1452, 268], [2560, 268], [2600, 172], [2885, 150], [3420, 150], [3470, 0]]);
-  for (const [from, to, inner, n] of [[1106, 1452, () => 0, 40], [1452, 3056, gap, 130]]) lay(deck({ x: [from, to], inner, outer: (x) => H(x)[0], base, top: (x, y) => base(x, y) + 7, n, m: 60 }));
-  lay(deck({ x: [430, 1200], outer: (x) => B(x)[0], base: (x, y) => 1 + 34 * ease(0.55, 1, y / B(x)[0]) * ease(1190, 700, x), top: (x, y) => 9 + 38 * ease(0.45, 1, y / B(x)[0]) * ease(1190, 700, x) + 3 * ease(430, 520, x), n: 60, m: 20 }));
-  lay(deck({ x: [3056, 3692], inner: gap, outer: () => 344, base, top: (x, y) => base(x, y) + 7, n: 70, m: 20 }));
+  for (const [from, to, inner, n] of [[1106, 1452, () => 0, 24], [1452, 3056, gap, 64]]) lay(deck({ x: [from, to], inner, outer: (x) => H(x)[0], base, top: (x, y) => base(x, y) + 7, n, m: 40 }));
+  lay(deck({ x: [430, 1200], outer: (x) => B(x)[0], base: (x, y) => 1 + 34 * ease(0.55, 1, y / B(x)[0]) * ease(1190, 700, x), top: (x, y) => 9 + 38 * ease(0.45, 1, y / B(x)[0]) * ease(1190, 700, x) + 3 * ease(430, 520, x), n: 32, m: 16 }));
+  lay(deck({ x: [3056, 3692], inner: gap, outer: () => 344, base, top: (x, y) => base(x, y) + 7, n: 40, m: 16 }));
   // Diffuser: outer walls, a curled top edge and two fences on each side.
   lay(plate({ x: [2900, 3692], low: (x) => 51 + 39 * ease(3420, 3692, x), high: (x) => under(x, 300) + 9 + 40 * ease(3300, 3692, x), y: (x, z) => 350 + 12 * ease(120, 260, z), t: 8, n: 40, m: 8 }));
   for (const y of [168, 252]) lay(plate({ x: [3104 + (y > 200 ? 0 : 30), 3528], low: (x) => 51 + 0.07 * (x - 3104), high: (x) => under(x, y) + 4, y: (x) => y + 16 * ease(3104, 3528, x), t: 5, n: 30, m: 8 }));
@@ -188,16 +218,16 @@ export function* bodySteps({ part, add }) {
   const tall = table([[662, 330], [700, 424], [820, 430], [960, 408], [1342, 200]]);
   for (const [from, to, line] of [[662, 960, [[662, 878], [825, 870], [960, 824]]], [925, 1160, [[925, 850], [1160, 762]]], [1125, 1342, [[1125, 798], [1342, 724]]]]) {
     const at = table(line);
-    vane(plate({ x: [from, to], low: () => 74, high: (x) => tall(x) - 10 * ease(from + 40, from, x), y: (x, z) => at(x) - 10 * ease(200, 420, z), t: 8, n: 40, m: 18 }));
+    vane(plate({ x: [from, to], low: () => 74, high: (x) => tall(x) - 10 * ease(from + 40, from, x), y: (x, z) => at(x) - 10 * ease(200, 420, z), t: 8, n: 20, m: 10 }));
   }
   const rim = table([[656, 884], [825, 884], [1346, 756]]);
-  vane(deck({ x: [656, 1346], inner: (x) => 658 - 24 * ease(656, 1346, x), outer: rim, top: (x, y) => 66 + 22 * ease(rim(x) - 60, rim(x), y), base: (x, y) => 56 + 22 * ease(rim(x) - 60, rim(x), y), n: 50, m: 24 }), M.carbon);
+  vane(deck({ x: [656, 1346], inner: (x) => 658 - 24 * ease(656, 1346, x), outer: rim, top: (x, y) => 66 + 22 * ease(rim(x) - 60, rim(x), y), base: (x, y) => 56 + 22 * ease(rim(x) - 60, rim(x), y), n: 26, m: 16 }), M.skin);
   // The one brace the rules allow between this board and the survival cell.
-  vane(bend([[728, 232, 336], [728, 540, 318], [728, 864, 300]], 11, { n: 20, seg: 20, flat: [1.5, 0.7] }), M.carbon, 'brace');
+  vane(bend([[728, 232, 336], [728, 540, 318], [728, 864, 300]], 11, { n: 20, seg: 20, flat: [1.5, 0.7] }), M.skin, 'brace');
   // Small vanes stand in the mouth of the floor and spread the air sideways.
-  add(floor, both(merge([352, 418, 484, 550].map((y) => plate({ x: [1080, 1216], low: () => 52.5, high: table([[1080, 88], [1112, 134], [1160, 118], [1216, 66]]), y: (x) => y + 24 * ease(1200, 1070, x), t: 5, n: 24, m: 8 })))), M.carbon, 'floorVanes');
+  add(floor, both(merge([352, 418, 484, 550].map((y) => plate({ x: [1080, 1216], low: () => 52.5, high: table([[1080, 88], [1112, 134], [1160, 118], [1216, 66]]), y: (x) => y + 24 * ease(1200, 1070, x), t: 5, n: 24, m: 8 })))), M.skin, 'floorVanes');
   // The stay that holds the front of the floor, in a slim fairing.
-  add(floor, solid(range(8, (u) => { const z = 9 + 204 * u, k = 1 + 0.35 * (2 * u - 1) ** 4; return range(31, (q) => { const a = (q * 31 / 32) * 2 * Math.PI, c = Math.cos(a); return [528 + 34 * k * (c > 0 ? 1.35 * c : c), 11 * k * Math.sin(a) * (c > 0 ? 1 - 0.55 * c : 1), z]; }); })), M.carbon, 'bibStay');
+  add(floor, solid(range(8, (u) => { const z = 9 + 204 * u, k = 1 + 0.35 * (2 * u - 1) ** 4; return range(31, (q) => { const a = (q * 31 / 32) * 2 * Math.PI, c = Math.cos(a); return [528 + 34 * k * (c > 0 ? 1.35 * c : c), 11 * k * Math.sin(a) * (c > 0 ? 1 - 0.55 * c : 1), z]; }); })), M.skin, 'bibStay');
   const plank = part('plank', vec(0, 0, -860));
   add(plank, both(deck({ x: [432, 3050], outer: table([[432, 40], [452, 74], [700, 124], [2095, 125], [3050, 50]]), top: () => 0, base: () => -10, n: 120, m: 8 })), M.wood, 'plank');
   for (const x of [500, 1000, 2650]) add(plank, new THREE.CylinderGeometry(30, 30, 3, 48).translate(...place([x, 0, -10.2])), M.titanium, 'skid');
@@ -232,14 +262,14 @@ export function* bodySteps({ part, add }) {
   }
   // The drive that lays the front flaps down sits in the middle, in a fairing between wing and nose.
   const chin = table([[-1080, 130], [-900, 146], [-640, 178]]);
-  add(fw, solid(range(24, (u) => { const x = -1018 + 262 * u, w = 21 * Math.max(0.12, Math.sqrt(1 - (1 - Math.min(1, u / 0.3)) ** 2)) * (1 - 0.8 * ease(0.45, 1, u)), lo = 90 + 34 * u, hi = chin(x) + 3; return range(19, (q) => { const a = ((q + 0.5) / 20) * 2 * Math.PI, c = Math.cos(a), t = Math.sin(a); return [x, w * Math.sign(c) * Math.abs(c) ** 0.5, (lo + hi) / 2 + ((hi - lo) / 2) * Math.sign(t) * Math.abs(t) ** 0.5]; }); })), M.livery, 'frontWingDrive');
+  add(fw, solid(range(24, (u) => { const x = -1018 + 262 * u, w = 21 * Math.max(0.12, Math.sqrt(1 - (1 - Math.min(1, u / 0.3)) ** 2)) * (1 - 0.8 * ease(0.45, 1, u)), lo = 90 + 34 * u, hi = chin(x) + 3; return range(19, (q) => { const a = ((q * 19 + 0.5) / 20) * 2 * Math.PI, c = Math.cos(a), t = Math.sin(a); return [x, w * Math.sign(c) * Math.abs(c) ** 0.5, (lo + hi) / 2 + ((hi - lo) / 2) * Math.sign(t) * Math.abs(t) ** 0.5]; }); })), M.livery, 'frontWingDrive');
   // One upright vane under each half of the wing.
   const under2 = (y) => { const [ax, az, bx, bz, , c] = track(F.main)(y), L = Math.hypot(bx - ax, bz - az); return (x) => { const q = clamp((x - ax) / (bx - ax), 0, 1); return az + (bz - az) * q - 4 * c * q * (1 - q) * L; }; }, roof = under2(502);
-  add(fw, both(plate({ x: [-1064, -846], low: (x) => 80 + 14 * ease(-1040, -1064, x), high: roof, y: (x) => 497 + 10 * ease(-1064, -846, x), t: 5, n: 24, m: 8 })), M.carbon, 'frontStrake');
+  add(fw, both(plate({ x: [-1064, -846], low: (x) => 80 + 14 * ease(-1040, -1064, x), high: roof, y: (x) => 497 + 10 * ease(-1064, -846, x), t: 5, n: 24, m: 8 })), M.skin, 'frontStrake');
   // Two pylons hang the wing from the nose.
   add(fw, both(plate({ x: [-1176, -1020], low: () => 92, high: (x) => 152 + (x + 1176) * 0.06, y: (x, z) => 44 + 0.12 * (z - 90), t: 15, n: 16, m: 8 })), M.livery, 'frontPylons');
   const end = [
-    plate({ x: [-1006, -418], low: () => 80, high: table([[-1006, 116], [-968, 196], [-900, 246], [-760, 316], [-650, 356], [-520, 362], [-474, 350], [-466, 250], [-450, 200], [-418, 92]]), y: (x, z) => 664 - 14 * ease(-1006, -418, x) * ease(80, 340, z), t: 11, n: 70, m: 20 }),
+    plate({ x: [-1006, -418], low: () => 80, high: table([[-1006, 116], [-968, 196], [-900, 246], [-760, 316], [-650, 356], [-520, 362], [-474, 350], [-466, 250], [-450, 200], [-418, 92]]), y: (x, z) => 664 - 14 * ease(-1006, -418, x) * ease(80, 340, z), t: 11, n: 44, m: 14 }),
     deck({ x: [-1000, -398], inner: () => 666, outer: table([[-1000, 672], [-985, 724], [-880, 890], [-840, 896], [-430, 896], [-398, 876]]), top: (x, y) => 88 + 46 * ease(842, 896, y) * ease(-880, -640, x), base: (x, y) => 80 + 46 * ease(842, 896, y) * ease(-880, -640, x), n: 60, m: 26 }),
     strut([-770, 660, 226], [-762, 872, 246], 230, 11, { up: 0.1 }),
   ];
@@ -249,13 +279,13 @@ export function* bodySteps({ part, add }) {
   add(rw, both(wing(R.main, { n: 40 })), M.livery, 'rearWing');
   const tilt = flap(rw, both(merge([wing(R.flap1, { n: 36 }), wing(R.flap2, { n: 36 }), gurney(R.flap2, 6, 526, 7), ...[90, 320, 520].map((y) => strut([3880, y, 836], [3880, y + 0.1, 856], 40, 4))])), M.livery, [REAR_AXIS[0], -300, REAR_AXIS[1]], [REAR_AXIS[0], 300, REAR_AXIS[1]], -REAR_SWING, 'rearFlaps');
   // Its drive: a slim pod on the main plane pushes a rod to a lug on the flap.
-  add(rw, solid(range(26, (u) => { const x = 3584 + 236 * u, k = Math.max(0.1, Math.sqrt(Math.max(0, 1 - (1 - Math.min(1, u / 0.42)) ** 2))) * (1 - 0.72 * ease(0.5, 1, u)), z = 787 + 20 * u; return range(23, (q) => { const a = (q / 24) * 2 * Math.PI; return [x, 19 * k * Math.cos(a), z + 27 * k * Math.sin(a)]; }); })), M.livery, 'rearWingDrive');
+  add(rw, solid(range(26, (u) => { const x = 3584 + 236 * u, k = Math.max(0.1, Math.sqrt(Math.max(0, 1 - (1 - Math.min(1, u / 0.42)) ** 2))) * (1 - 0.72 * ease(0.5, 1, u)), z = 787 + 20 * u; return range(23, (q) => { const a = ((q * 23) / 24) * 2 * Math.PI; return [x, 19 * k * Math.cos(a), z + 27 * k * Math.sin(a)]; }); })), M.livery, 'rearWingDrive');
   link(rw, [3800, 0, 807], [3898, 0, 874], tilt, 3, 'rearWingRod');
   // A small brace ties the endplates to the crash structure.
-  add(rw, both(strut([3884, 47, 331], [3884, 357, 331], 92, 13)), M.carbon, 'rearWingBrace');
+  add(rw, both(strut([3884, 47, 331], [3884, 357, 331], 92, 13)), M.skin, 'rearWingBrace');
   const lean = track([[300, 358], [400, 372], [520, 440], [650, 526], [730, 554], [880, 557]]);
   add(rw, both(merge([
-    plate({ x: [3572, 4132], low: table([[3572, 690], [3600, 640], [3770, 316], [3990, 316], [4030, 330], [4132, 604]]), high: table([[3572, 806], [3590, 836], [3650, 870], [4132, 872]]), y: (x, z) => lean(z)[0], t: 10, n: 70, m: 40 }),
+    plate({ x: [3572, 4132], low: table([[3572, 690], [3600, 640], [3770, 316], [3990, 316], [4030, 330], [4132, 604]]), high: table([[3572, 806], [3590, 836], [3650, 870], [4132, 872]]), y: (x, z) => lean(z)[0], t: 10, n: 42, m: 28 }),
     // Wing pylons stand on the gearbox and pass the tailpipe on both sides.
     plate({ x: [3498, 3716], low: table([[3498, 330], [3716, 330]]), high: table([[3498, 470], [3560, 640], [3600, 756], [3716, 764]]), y: (x, z) => 90 - 14 * ease(520, 760, z), t: 11, n: 30, m: 24 }),
   ])), M.livery, 'rearEndplates');
@@ -264,17 +294,40 @@ export function* bodySteps({ part, add }) {
 
   yield 'halo';
   const halo = part('halo', vec(0, 0, 420));
-  const loop = [[1625, 292, 696], [1560, 288, 770], [1440, 280, 848], [1260, 258, 884], [1080, 196, 892], [975, 96, 890], [955, 0, 889]];
-  const tube = bend([...loop, ...loop.slice(0, -1).reverse().map(([x, y, z]) => [x, -y, z])], (u) => 25 + 5 * (1 - Math.abs(2 * u - 1)) ** 2, { n: 120, seg: 28, flat: [1.25, 0.86] });
-  add(halo, merge([tube, solid(range(16, (u) => { const [x, z] = [735 + 228 * u - 26 * Math.sin(Math.PI * u), 628 + 256 * u], w = 15 + 12 * u ** 3; return range(27, (s) => { const a = (s * 27 / 28) * 2 * Math.PI; return [x + (52 + 6 * u) * Math.cos(a) * (Math.cos(a) > 0 ? 1.15 : 0.85), w * Math.sin(a), z]; }); })),
-    ...[1, -1].map((k) => bend([[1618, k * 292, 712], [1622, k * 290, 696], [1624, k * 288, 672]], 30, { n: 8, seg: 24, flat: [1, 1.5] }))]), M.carbon, 'halo');
+  // The titanium hoop inside its carbon fairing: deep and flat like a wing in front, round at the sides, wide at the feet.
+  const loop = [[1636, 292, 676], [1606, 291, 724], [1540, 288, 790], [1430, 280, 852], [1260, 258, 886], [1085, 198, 894], [978, 100, 891], [952, 0, 889]];
+  const hoopLine = curve([...loop, ...loop.slice(0, -1).reverse().map(([x, y, z]) => [x, -y, z])], 150).map((p) => new THREE.Vector3(...p)), up3 = new THREE.Vector3(0, 0, 1);
+  const ringOf = (line, size) => line.map((p, i) => {
+    const t = new THREE.Vector3().subVectors(line[Math.min(line.length - 1, i + 1)], line[Math.max(0, i - 1)]).normalize(), out = new THREE.Vector3().crossVectors(t, up3).normalize(), top = new THREE.Vector3().crossVectors(out, t);
+    const { ahead, behind, high, square = 1 } = size(i / (line.length - 1), p);
+    return range(35, (q) => { const a = ((q * 35) / 36) * 2 * Math.PI, c = Math.cos(a), s = Math.sin(a), e = Math.sign(c) * Math.abs(c) ** square; return p.clone().addScaledVector(out, e * (c > 0 ? ahead : behind)).addScaledVector(top, high * Math.sign(s) * Math.abs(s) ** (c > 0 ? 0.9 : 1.15)).toArray(); });
+  });
+  const outward = Math.sign(new THREE.Vector3().crossVectors(hoopLine[80].clone().sub(hoopLine[70]), up3).x) < 0; // the loop's front half must bulge forward
+  const rings = ringOf(hoopLine, (u) => { const e = 1 - Math.abs(2 * u - 1), foot = Math.exp(-((e / 0.045) ** 2)), front = ease(0.55, 1, e), a = 31 + 9 * front + 17 * foot, b = 30 + 24 * front + 17 * foot; return { ahead: outward ? a : b, behind: outward ? b : a, high: 28 - 3 * front + 14 * foot }; });
+  // The middle post: a slim blade that spreads into the hoop above and into the cell below.
+  const post = solid(range(30, (u) => { const x = 716 + 250 * u - 30 * Math.sin(Math.PI * u), z = 616 + 266 * u, w = 13 + 26 * Math.max(0, (u - 0.72) / 0.28) ** 2 + 12 * Math.max(0, (0.24 - u) / 0.24) ** 2, l = 50 + 10 * u + 26 * Math.max(0, (0.24 - u) / 0.24) ** 2; return range(35, (s) => { const a = ((s * 35) / 36) * 2 * Math.PI, c = Math.cos(a); return [x + l * c * (c > 0 ? 1.2 : 0.8), w * Math.sin(a) * (c > 0 ? 1 - 0.35 * c : 1), z]; }); }));
+  // A small upstand along the top edge turns the air over the driver's helmet.
+  const crest = hoopLine.slice(38, 113).map((p, i) => { const e = Math.sin((Math.PI * i) / 74) ** 0.5, q = p.clone().multiplyScalar(1), n = new THREE.Vector3(p.x - 1240, p.y, 0).normalize(); return [[6, 20], [6, 27 + 13 * e], [2, 28 + 13 * e], [-3, 20]].map(([d, h]) => [q.x + n.x * d, q.y + n.y * d, q.z + h]); });
+  add(halo, merge([solid(rings), post, solid(crest)]), M.skin, 'halo');
   const mirror = part('mirrors', vec(0, 420, 260)), mirror2 = part('mirrors', vec(0, -420, 260));
-  const shape = (u) => { const y = 482 + 188 * u, x = 884 + 74 * u + 40; return foil2(x, y, 68 + 4 * Math.sin(Math.PI * u), 34); };
-  const foil2 = (x, y, L, h) => range(31, (s) => { const a = (s * 31 / 32) * 2 * Math.PI, c = Math.cos(a), q = Math.sin(a); return [x + (L / 2) * Math.sign(c) * Math.abs(c) ** (c > 0 ? 0.35 : 0.9), y, 681 + h * Math.sign(q) * Math.abs(q) ** 0.55]; });
-  const body = solid([...range(4, (s) => foil2(922 + 2 * s, 474 + 8 * Math.sqrt(s), 30 + 38 * Math.sqrt(s), 14 + 20 * Math.sqrt(s))), ...range(16, shape).slice(1), ...range(4, (s) => foil2(1000 - 2 * s, 670 + 8 * s, 68 - 34 * s * s, 34 - 20 * s * s)).slice(1)]);
-  const glass = solid([0.06, 0.94].map((u) => { const y = 482 + 188 * u, x = 884 + 74 * u + 76; return [[x, y, 656], [x, y, 706], [x + 1.6, y, 706], [x + 1.6, y, 656]]; }));
-  const stay = merge([strut([936, 486, 676], [980, 292, 612], 46, 9, { up: -0.1 }), strut([948, 560, 664], [1010, 556, 584], 40, 8)]);
-  for (const [g, f] of [[mirror, (q) => q], [mirror2, other]]) { add(g, f(body), M.livery, 'mirrorBody'); add(g, f(glass), M.journal, 'mirrorGlass'); add(g, f(stay), M.carbon, 'mirrorStay'); }
+  // Housing: a rounded shell, blunt in front, with a lip at the back in which the glass sits.
+  const pane = (k, x, g = 1) => range(43, (s) => { const a = ((s * 43) / 44) * 2 * Math.PI, c = Math.cos(a), q = Math.sin(a), y = 575 + 103 * k * g * Math.sign(c) * Math.abs(c) ** 0.42, z = 680 + (1 + 0.04 * c) * 35 * (g + (1 - g) * k) * k * Math.sign(q) * Math.abs(q) ** 0.5; return [x + 0.381 * (y - 575), y, z]; });
+  const X0 = 928, housing = solid([...range(18, (u) => pane(Math.max(0.05, (1 - (1 - u ** 1.6) ** 2.4) ** 0.5), X0 - 7 + 77 * u)), pane(1, X0 + 78), pane(0.985, X0 + 82), pane(0.95, X0 + 83), pane(0.925, X0 + 80), pane(0.92, X0 + 70)]);
+  const glass = solid([pane(0.915, X0 + 71), pane(0.915, X0 + 73.5)]);
+  const stay = merge([strut([930, 492, 668], [980, 288, 606], 50, 9, { up: -0.1, n: 10, swell: 0.25 }), strut([948, 566, 650], [1010, 556, 584], 42, 8)]);
+  for (const [g, f] of [[mirror, (q) => q], [mirror2, other]]) { add(g, f(housing), M.livery, 'mirrorBody'); add(g, f(glass), M.mirror, 'mirrorGlass'); add(g, f(stay), M.skin, 'mirrorStay'); }
+
+  // Eyes and ears of the car: the camera on the roll structure, two aerials and the tube that measures the air speed.
+  const eyes = part('sensors', vec(-300, 0, 760));
+  const pod3 = (y0, y1, x0, long, z, h) => solid(range(14, (u) => { const y = y0 + (y1 - y0) * u, k = Math.max(0.12, Math.sqrt(1 - Math.abs(2 * u - 1) ** 5)); return range(27, (s) => { const a = ((s * 27) / 28) * 2 * Math.PI, c = Math.cos(a), q = Math.sin(a); return [x0 + (c > 0 ? 0.62 : 0.38) * long * k * Math.sign(c) * Math.abs(c) ** 0.8, y, z + h * k * Math.sign(q) * Math.abs(q) ** (c > 0 ? 1.1 : 0.6)]; }); }));
+  const lens = (y) => merge([new THREE.CylinderGeometry(9, 9, 5, 32).rotateX(Math.PI / 2).translate(...place([1810 - 41, y, 1028]))]);
+  add(eyes, merge([pod3(-84, 84, 1810, 104, 1028, 17), strut([1826, 0, 960], [1818, 0.1, 1026], 64, 13, { n: 4 }).rotateX(0)]), M.dlc, 'camera');
+  add(eyes, merge([lens(-62), lens(62)]), M.screen, 'cameraLens');
+  const mast = (x, z, h, chord = 26) => solid(range(8, (u) => { const k = 1 - 0.45 * u; return range(19, (s) => { const a = ((s * 19) / 20) * 2 * Math.PI, c = Math.cos(a); return [x + 0.3 * h * u + (chord / 2) * k * c, 2.6 * k * Math.sin(a), z + h * u]; }); }));
+  add(eyes, mast(-330, 508, 74), M.dlc, 'aerial');
+  add(eyes, mast(520, 622, 62, 30), M.dlc, 'aerial');
+  const tube3 = (pts, r) => bend(pts, r, { n: 24, seg: 16 });
+  add(eyes, merge([tube3([[-96, 0, 560], [-100, 0, 606], [-112, 0, 634], [-140, 0, 640], [-176, 0, 640]], (u) => 5 - 2.2 * u), tube3([[-86, 0, 560], [-88, 0, 590], [-94, 0, 610]], 3)]), M.titanium, 'pitot');
 
   const tip = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   return { pose({ straight = 0 }) {

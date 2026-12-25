@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { buildStudio } from './studio.js';
+import { carHall, MIRRORED } from './stage.js';
 import { buildEngine } from './engine.js';
 import { v6Steps } from './v6.js';
 import { carSteps } from './car/index.js';
@@ -9,6 +10,7 @@ import { startLights } from './loading.js';
 import { nearFirst } from './order.js';
 import { createSection } from './section.js';
 import { MATERIALS, highlighted } from './materials.js';
+import { createSound } from './sound.js';
 import { partsFor } from '../core/parts.js';
 import { CYLINDERS, FIRING_ORDER, cycleAngle, turboRpm } from '../core/v6.js';
 import { motorRpm, crankTorque } from '../core/ers.js';
@@ -26,11 +28,10 @@ const TEXT = {
   firing: ['Cylinder', 'Silindir'], turbo: ['Turbo, shown at', 'Turbo, gösterilen'], flow: ['Fuel flow, FIA limit', 'Yakıt akışı, FIA sınırı'],
   motor: ['Electric motor', 'Elektrik motoru'], boost: ['Electric torque at the crank, limit', 'Kranktaki elektrik torku, sınır'],
   crankTurn: ['Crank angle', 'Krank açısı'], meanSpeed: ['Mean piston speed', 'Ortalama piston hızı'], peak: ['Peak piston acceleration', 'En yüksek piston ivmesi'],
-  look: ['New view (trial)', 'Yeni görüntü (deneme)'], noLook: ['New view: no WebGPU here', 'Yeni görüntü: WebGPU yok'],
   export: ['Save 3D model (GLB)', '3B modeli kaydet (GLB)'],
   rpm: ['Engine speed', 'Motor devri'], slow: ['Playback', 'Oynatma'], explode: ['Take apart', 'Parçala'],
   housing: ['Show housings', 'Gövdeyi göster'], cooling: ['Show cooling', 'Soğutmayı göster'], flame: ['Show combustion', 'Yanmayı göster'],
-  play: ['Play', 'Oynat'], pause: ['Pause', 'Durdur'], slower: ['slower', 'yavaş'],
+  play: ['Play', 'Oynat'], pause: ['Pause', 'Durdur'], soundOn: ['Sound on', 'Sesi aç'], soundOff: ['Sound off', 'Sesi kapat'], slower: ['slower', 'yavaş'],
   intake: ['Intake', 'Emme'], compression: ['Compression', 'Sıkıştırma'], power: ['Power', 'Ateşleme'], exhaust: ['Exhaust', 'Egzoz'],
   crank: ['Crank angle', 'Krank açısı'], speed: ['Piston speed', 'Piston hızı'], accel: ['Piston acceleration', 'Piston ivmesi'],
   volume: ['Cylinder volume', 'Silindir hacmi'], inLift: ['Intake valve', 'Emme supabı'], exLift: ['Exhaust valve', 'Egzoz supabı'],
@@ -48,11 +49,10 @@ const packer = createPacker();
 watch.added = packer.take;
 const loading = startLights(lang, query.has('clean'), CAR);
 await loading.step('studio');
-// ?renderer=webgpu is a trial of the newer renderer; ?fx= picks its effects (base, ao, ssr, bloom).
+// ?renderer=webgpu opens a shelved trial of the newer renderer; ?fx= picks its effects (base, ao, ssr, bloom).
 // Without WebGPU the standard view opens instead.
-const wanted = query.get('renderer') === 'webgpu', asked = navigator.gpu?.requestAdapter().catch(() => null);
-let able = wanted ? await asked : navigator.gpu; // only a wish for the new view is worth waiting for
-const gpu = wanted && able ? await import('./gpu/studio.js') : null;
+const wanted = query.get('renderer') === 'webgpu';
+const gpu = wanted && await navigator.gpu?.requestAdapter().catch(() => null) ? await import('./gpu/studio.js') : null;
 const studio = await (gpu?.buildStudio ?? buildStudio)($('view'), { still: query.has('deg'), footer: query.has('clean') ? 0 : 150, fx: query.get('fx') ?? 'all' });
 const { scene, camera, controls, renderer } = studio;
 // Shaders take seconds to compile. The graphics driver does that by itself while the shapes are built below.
@@ -126,12 +126,12 @@ lookAt(view);
 if (query.has('clean')) document.body.classList.add('clean');
 
 // The skin of the car, and what lies under it: nobody can see the latter while the car is closed and together.
-const BODY = CAR ? ['nose', 'sidepods', 'engineCover', 'mirrors'] : [];
+const BODY = CAR ? ['nose', 'sidepods', 'engineCover', 'mirrors', 'sensors'] : [];
 const HOUSING = WHOLE ? ['block', 'head', 'liner', 'seats', 'crankcase', 'camCovers', 'coilCovers', 'sideFrames', 'mounts', 'frontCover', 'wiring', 'waterPumps', 'oilPumps', 'valveAir', 'throttles', 'plenum', 'intakeRunners', 'airSprings', ...(UNIT ? ['mguHousing', 'batteryCase'] : []), ...(CAR ? ['survivalCell', 'gearboxCase', 'brakeDucts', 'crashStructure'] : [])] : ['block', 'head', 'liner', 'seats'];
 // Nobody can see these while the housings are on and together, so they are skipped then. tools/hidden.mjs checks the list.
 const INSIDE = WHOLE ? ['piston', 'rings', 'pistonPin', 'bearings', 'liner', 'seats', 'intakeValves', 'exhaustValves', 'airSprings', 'fingers', 'sparkPlug',
   ...(UNIT ? ['mguGears', 'mguRotor', 'mguStator', 'batteryCells', 'batteryBoards', 'powerElectronics', 'hvSafety', 'dcdc'] : [])] : [];
-const BURIED = CAR ? [...PARTS.map((p) => p.id).filter((id) => !engine.own.includes(id) && !INSIDE.includes(id) && !['radiators', 'ersCoolers', 'chargeCoolers'].includes(id)), 'clutch', 'gears', 'gearChange', 'finalDrive', 'differential'] : [];
+const BURIED = CAR ? [...PARTS.map((p) => p.id).filter((id) => !engine.own.includes(id) && !INSIDE.includes(id)), 'clutch', 'gears', 'gearChange', 'finalDrive', 'differential'] : [];
 // The coolers stand in front of the engine's sides, so they can be put away.
 const COOLING = UNIT ? ['chargeCoolers', 'radiators', 'ersCoolers', 'oilCoolers', 'oilTank', 'coolantTank'] : [];
 const groupsOf = (id) => engine.parts.get(id).map((p) => p.group);
@@ -140,6 +140,16 @@ const meshesOf = (id) => groupsOf(id).flatMap((g) => { const m = []; g.traverse(
 const INNER = 1, UNDER = 3, shade = studio.key.shadow; // drawing layers of the inside parts and of what the bodywork hides
 for (const id of INSIDE) for (const m of meshesOf(id)) m.layers.set(INNER);
 for (const id of BURIED) for (const m of meshesOf(id)) m.layers.set(UNDER);
+// Single pieces of parts that show otherwise. Seen from 1000 places, near and far, these never came into view.
+const TUCKED = ['damper', 'damperSpring', 'torsionBar', 'rocker', 'fuelHatch', 'fuelCoupling', 'brakeUnitMotor', 'controlUnitRibs', 'discHoles'];
+if (CAR) for (const id of ['frontSuspension', 'fuelCell', 'brakeLines', 'controlUnit', 'brakes']) for (const m of meshesOf(id)) if (TUCKED.includes(m.name)) m.layers.set(UNDER);
+// The floor of the car's hall mirrors its outside. The trial view in gpu/ traces its own reflections.
+const hall = CAR && !gpu ? carHall(renderer, studio, engine.engine.root) : null;
+// Left out: what stands deep inside, and pieces too small for its soft picture.
+if (hall) {
+  const DEEP = ['seat', 'pedals', 'steeringWheel', 'headrest', 'brakes', 'brakeLines', 'carWiring', 'controlUnit', 'dataRecorder', 'uprights', 'fuelCell'], box = new THREE.Box3(), size = new THREE.Vector3();
+  for (const id of engine.own) if (!BURIED.includes(id) && !DEEP.includes(id)) for (const m of meshesOf(id)) if (box.setFromObject(m).getSize(size).length() > 260 * SCALE) m.layers.enable(MIRRORED);
+}
 const shell = new THREE.Box3().setFromObject(engine.root);
 // The lamp needs a layer of its own (2, unused), or it would follow the camera's.
 shade.camera.layers.enable(2);
@@ -201,9 +211,9 @@ function drawText() {
   for (const e of document.querySelectorAll('[data-t]')) e.textContent = t(e.dataset.t);
   drawCycle();
   for (const b of $('model').children) b.setAttribute('aria-pressed', b.dataset.model === MODEL);
-  $('look').textContent = t(able ? 'look' : 'noLook');
   $('lang').textContent = lang ? 'English' : 'Türkçe';
   $('play').textContent = t(state.playing ? 'pause' : 'play');
+  drawSound();
   const heading = (p) => (CAR && p === PARTS[0] ? 'groupCar' : CAR && p.id === PARTS.find((q) => !engine.own.includes(q.id)).id ? 'groupEngine' : null);
   $('list').replaceChildren(...PARTS.flatMap((p) => {
     const b = el('button', p.name[lang], { onclick: () => select(state.selected === p.id ? null : p.id) });
@@ -217,6 +227,7 @@ function drawText() {
     d.append(el('dt', t(k)), live[k]);
     return d;
   }));
+  drawNumbers(K.wrap(state.deg)); // a paused view draws no further picture that would fill them
   drawCard();
 }
 
@@ -270,16 +281,17 @@ function drawNumbers(a) {
   write($('speedOut'), `${fmt(rpm / 120 / cyclesPerSecond())}× ${t('slower')}`);
 }
 
-const offer = () => { $('look').disabled = !able; $('look').textContent = t(able ? 'look' : 'noLook'); };
-offer();
-if (!wanted) Promise.resolve(asked).then((a) => { able = a; offer(); });
-$('look').setAttribute('aria-pressed', !!gpu);
-$('look').onclick = () => { location.search = new URLSearchParams({ model: MODEL, ...(!gpu && { renderer: 'webgpu' }) }); };
+// The sound follows the engine speed shown, not the slow motion, and stops with the engine or when the tab is hidden.
+const sound = createSound();
+function drawSound() { $('sound').textContent = t(sound.on ? 'soundOff' : 'soundOn'); $('sound').setAttribute('aria-pressed', sound.on); }
+const hearEngine = () => sound.follow(state.rpm, state.playing && !document.hidden);
+$('sound').onclick = async () => { await sound.switch(!sound.on); drawSound(); hearEngine(); };
+document.addEventListener('visibilitychange', hearEngine);
 $('lang').onclick = () => { lang = 1 - lang; localStorage.setItem('lang', lang ? 'tr' : 'en'); drawText(); };
-const toggle = () => { state.playing = !state.playing; $('play').textContent = t(state.playing ? 'pause' : 'play'); };
+const toggle = () => { state.playing = !state.playing; $('play').textContent = t(state.playing ? 'pause' : 'play'); hearEngine(); };
 $('play').onclick = toggle;
 $('rpm').value = state.rpm;
-$('rpm').oninput = (e) => { state.rpm = Number(e.target.value); };
+$('rpm').oninput = (e) => { state.rpm = Number(e.target.value); hearEngine(); };
 $('explode').value = state.explode;
 $('explode').oninput = (e) => { state.explode = Number(e.target.value); };
 const housing = () => { for (const id of HOUSING) for (const g of groupsOf(id)) g.visible = $('housing').checked; };
@@ -462,7 +474,7 @@ document.addEventListener('visibilitychange', wake);
 const order = nearFirst(renderer, camera, engine.root);
 scene.matrixWorldAutoUpdate = false; // done once below, after posing
 const clock = new THREE.Timer();
-let frames = 0, since = performance.now(), shown = state.explode, drawn = '', cast = '', skipped = 0, first = 0;
+let frames = 0, since = performance.now(), shown = state.explode, drawn = '', cast = '', mirrored = '', skipped = 0, first = 0;
 renderer.setAnimationLoop((now) => {
   clock.update(now);
   const dt = Math.min(clock.getDelta(), 0.1);
@@ -472,7 +484,9 @@ renderer.setAnimationLoop((now) => {
   if (Math.abs(state.explode - shown) < 1e-4) shown = state.explode;
   if (shown !== pulled) pullBack(shown);
   const pose = `${state.deg} ${shown} ${state.gear} ${eased.steer} ${eased.travel} ${eased.straight}`, posed = pose !== drawn;
-  if (!controls.update() && !posed && left <= 0) return;
+  const turned = controls.update();
+  if (!turned && !posed && left <= 0) return;
+  if (turned) left = Math.max(left, 3); // the floor's mirror catches up once the camera rests
   if (posed && gpu) left = SETTLE;
   left--;
   drawn = pose;
@@ -489,6 +503,12 @@ renderer.setAnimationLoop((now) => {
   // With the car closed the lamp sees nothing of the engine, and turning wheels keep their outline.
   const outline = covered ? pose.slice(pose.indexOf(' ')) : pose;
   // A shadow one picture late does not show while the engine merely runs.
+  if (hall) {
+    studio.floor.position.y = -2.4 * shown; // room for what comes off downwards
+    const looks = `${covered ? outline : pose.slice(pose.indexOf(' '))} ${section.active() ? section.plane.constant + section.plane.normal.x : ''} ${$('bodywork').checked} ${$('housing').checked}`;
+    if (looks !== mirrored) { mirrored = looks; hall.touch(); }
+    hall.prepare(section.active() ? [section.plane] : null);
+  }
   if (outline !== cast && (++skipped % 2 || !state.playing) || lit || left > 0) { shade.needsUpdate = true; cast = outline; }
   order();
   drawLive(now);
@@ -497,4 +517,4 @@ renderer.setAnimationLoop((now) => {
   // The new view needs a few pictures before its reflections settle. The engine starts when the lights go out.
   if (first++ === (gpu ? 12 : 1)) loading.out().then(() => { state.playing = startPlaying; drawText(); window.__apex.ready = true; });
 });
-window.__apex = { THREE, section, MODEL, engine, studio, state, exportGlb, core: K, inside: [...INSIDE, ...BURIED], wake, ready: false, fps: 0 };
+window.__apex = { THREE, section, sound, MODEL, engine, studio, state, exportGlb, core: K, inside: [...INSIDE, ...BURIED], wake, ready: false, fps: 0 };

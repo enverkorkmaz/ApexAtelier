@@ -1,4 +1,4 @@
-// Drives the WebGPU trial: moving, selecting, taking apart, cutting, saving, and the fallback. Needs `npm run dev`.
+// Drives the shelved WebGPU view: moving, selecting, taking apart, cutting, saving, and the fallback. Needs `npm run dev`.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 const start = async (...args) => {
@@ -14,7 +14,6 @@ const shot = async (name) => { await page.waitForTimeout(1500); await page.scree
 const R = '?renderer=webgpu&lang=tr&model=unit';
 console.log('opens in', await open(R), 'ms');
 assert.ok(await page.evaluate(() => window.__apex.studio.renderer.backend.isWebGPUBackend));
-assert.equal(await page.getAttribute('#look', 'aria-pressed'), 'true');
 await page.locator('#speed').fill('1');
 await shot('m-play');
 await page.click('#play');
@@ -47,8 +46,6 @@ await page.selectOption('#cutKind', 'none');
 await page.uncheck('#bodywork'); await shot('m-car-open');
 await open(`${R.replace('unit', 'cylinder')}&deg=30`);
 await shot('m-cylinder');
-await page.click('#look');
-await page.waitForFunction(() => window.__apex?.ready && !window.__apex.studio.renderer.backend);
 assert.deepEqual(problems, []);
 await browser.close();
 
@@ -57,7 +54,6 @@ const old = await start('--disable-features=WebGPU', '--disable-webgpu');
 await old.page.addInitScript(() => Object.defineProperty(navigator, 'gpu', { value: undefined }));
 await old.open(R);
 assert.ok(!(await old.page.evaluate(() => window.__apex.studio.renderer.backend)));
-assert.ok(await old.page.isDisabled('#look'));
 assert.deepEqual(old.problems, []);
 await old.browser.close();
 console.log('ok');

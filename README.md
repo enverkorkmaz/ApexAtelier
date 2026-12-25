@@ -2,9 +2,9 @@
 
 **A 2026 Formula 1 car you can run, cut open and take apart, down to the piston rings.**
 
-![The whole car: bare carbon with orange on the nose, the engine cover, the mirrors and the wings](docs/car.jpg)
+![The whole car: ivory and orange over bare carbon, the ivory breaking up into slats towards the tail](docs/car.jpg)
 
-The car is built from the inside out. A running V6 with its electric motor, battery and cooling sits behind the driver's cell. A gearbox with eight real gear pairs takes the drive to the rear wheels. Around them stand suspension that moves, front wheels that steer, brakes, a cockpit, a floor and wings whose flaps lie flat for the straights. Nothing is a picture: apart from a few small markings, every part is a closed solid that you can click, cut or pull away.
+The car is built from the inside out. A running V6 with its electric motor, battery and cooling sits behind the driver's cell. A gearbox with eight real gear pairs takes the drive to the rear wheels. Around them stand suspension that moves, front wheels that steer, brakes, a cockpit, a floor and wings whose flaps lie flat for the straights. Apart from a few small markings, every part is a closed solid that you can click, cut or pull away. The carbon weave, the paint, the joints between panels and their screws are drawn on the surface.
 
 ## The car
 
@@ -28,7 +28,7 @@ Buttons at the top switch between the whole car, the power unit, the engine alon
 
 ![A cut across the engine: two cylinders, pistons, a connecting rod, valves and cams](docs/section.jpg)
 
-Cut the engine across, along a bank or down the middle while it runs.
+Cut the engine across, along a bank or down the middle while it runs. **Sound on** lets you hear it: the note follows the engine speed you set.
 
 ![The engine taken apart](docs/parts.jpg)
 
@@ -67,7 +67,7 @@ Every number on a part card says where it comes from:
 - **Calculated**: follows from those limits, such as the 53.05 mm stroke.
 - **Representative**: our own plausible choice. Teams keep their real designs secret.
 
-The bodywork is our own drawing. The rules give each piece a space it must stay inside, and a test measures every drawn surface of the nose, survival cell, sidepods, engine cover, floor, wings, mirrors, rear crash structure and tailpipe against that space. The rules contain many more demands, on curves, gaps, loads and crash tests for example. Those are not checked, so this is not a legal car. Wheelbase, gears, shafts, brakes and hubs keep to the limits named on their cards. Tyre sizes are the ones a team has published. The halo is a standard part whose drawing is not public; ours follows pictures. The gurney strips, floor vanes, cooling gills and the fins on the brake drums are our own drawing too. The floor has no slots, because the rules ask for one piece without holes. One small winglet that the FIA prescribes for the floor is missing: its shape is published only as CAD data we have not seen. Brake pipes and cables follow routes of our own choice. Air flow, grip and lap times are not calculated.
+The bodywork is our own drawing. The rules give each piece a space it must stay inside, and a test measures every drawn surface of the nose, survival cell, sidepods, engine cover, floor, wings, mirrors, rear crash structure and tailpipe against that space. The rules contain many more demands, on curves, gaps, loads and crash tests for example. Those are not checked, so this is not a legal car. Wheelbase, gears, shafts, brakes and hubs keep to the limits named on their cards. Tyre sizes are the ones a team has published. The halo is a standard part whose drawing is not public; ours follows pictures. The gurney strips, floor vanes, cooling gills and the fins on the brake drums are our own drawing too. The floor has no slots, because the rules ask for one piece without holes. One small winglet that the FIA prescribes for the floor is missing: its shape is published only as CAD data we have not seen. Brake pipes and cables follow routes of our own choice. The outside was compared with photos of 2026 cars, but the place of the camera and aerials, the spokes, the panel joints and the screws are our choice. The livery is our own and belongs to no team. Air flow, grip and lap times are not calculated.
 
 The engine is bolted into the car where the rules say: six studs to the chassis, four to the gearbox, 480 mm between the two faces. The turbo sits close behind the block with its nose in the V, and each bank's exhaust enters it from its own side, as in the FIA's own sketch. Its exact place is our choice. The rules also keep it inside a volume that the FIA publishes only as CAD data for teams and engine makers; we have not seen that file, so the turbo is not checked against it.
 
@@ -76,6 +76,8 @@ The electric motor and battery follow the rules on place, speed, torque, voltage
 The coolers follow the rules on material, tube wall and tube size, and stay inside the space the bodywork rules leave. There is one oil tank, and the coolant tank has its relief valve with a pressure sensor beside it. Where the coolers stand, their shape and their size are our own, after published photos of real cars. How much heat they carry away is not calculated.
 
 The motion is exact for these dimensions. Cam lobes are computed from the path of the follower, and the piston crown is shaped so the closed chamber gives 16:1. The six cylinders fire 1-5-2-6-3-4 at gaps of 150° and 90°, as a 90° V6 with three crank pins must. Turbo speed is drawn at a fixed 12 times crank speed; the real one follows the exhaust gas. The flame starts at the plug, spreads, cools as the gas expands and leaves with the exhaust; its timing is representative and its look is a visual aid. Closed metal lets it shine through, and `?flame=0` hides it. This is not a combustion simulation.
+
+The sound is made in the browser, without recordings. Its pulses come at the gaps of 150° and 90° in which the cylinders fire, at the real speed of the engine even when the picture runs slower. The tone is representative.
 
 ## Roadmap
 
@@ -87,40 +89,43 @@ The motion is exact for these dimensions. Cam lobes are computed from the path o
 | 3 | The power unit: MGU-K, battery, and cooling with its radiators, oil coolers, tanks, pumps and pipes | Done |
 | 4 | The whole car: survival cell, cockpit, gearbox, wheels, brakes, suspension, steering, floor, wings and bodywork, with gear changes, steering, sections and taking apart | Done |
 | 4.5 | The small parts: the inside of the differential, brake pipes and hoses, cables and sensors, small fins and gills. Faster drawing, cutting and opening | Done |
-| 5 | Workshop: change dimensions and see what happens | Planned |
-| 6 | A second vehicle | Planned |
-| 7 | Rule check: test the bodywork against the FIA's demands on curves and gaps, and estimate the load and crash tests | Planned |
+| 4.6 | Realism: the outside compared with photos of 2026 cars, a hall with a floor that mirrors the car, lacquered carbon, a livery, and engine sound | Done |
+| 5 | Wind tunnel: a small trial first, then the whole car, and a flow view of air, water, oil, fuel and electricity | Planned |
+| 6 | Workshop: change sizes and ratios and see what happens to top speed and acceleration | Planned |
+| 7 | A guided tour, the app online, and a layout for phones | Planned |
+| 8 | Rule check: test the bodywork against the FIA's demands on curves and gaps, and estimate the load and crash tests | Planned |
 
 ## Built to change renderer
 
 `src/core` holds dimensions, motion and part texts, and never imports a renderer. `src/view` draws them with Three.js. The GLB button saves the model in metres for Blender, Unity or Unreal. The file holds shapes, part names and base materials in the current pose, without the motion or the fine surface grain.
 
-## New view (trial)
+## Speed
 
-The **New view** button, or `?renderer=webgpu`, draws the same model with WebGPU: contact shadows, reflections between parts and in the floor, and steadier edges. The standard view stays the default and opens by itself where WebGPU is missing. `?fx=base` turns the effects off; `?fx=ao,ssr,bloom` picks them.
-
-Frames per second at 1280x720, no cap, playing:
+Frames per second at 1280x720, no cap, engine running:
 
 | | GTX 1050 | Intel HD 630 |
 |---|---|---|
-| Whole car | 221 | 34 to 45 |
-| Bodywork off | 124 | 26 to 35 |
-| Cut down the middle | 84 | 21 to 29 |
-| Whole car, new view | 88 | 24 |
-| Cut down the middle, new view | 41 | not measured |
-| Power unit alone | 178 | 34 to 44 |
+| Whole car | 230 | 32 to 42 |
+| Bodywork off | 120 to 129 | 28 to 35 |
+| Cut down the middle | 81 | 20 to 27 |
+| Power unit alone | 180 | 32 to 36 |
+| Whole car, camera turning | 160 | 33 to 37 |
 
-The new view is slower than our target of 50 when the car is cut open. The Intel numbers change from run to run.
+The numbers change from run to run and fall when the chip gets hot.
 
 A paused engine is not drawn again until something changes, so it leaves the graphics chip alone.
 
 **Laptops with two graphics chips:** Chrome on Windows picked the slow Intel chip here. In Windows Settings, Display, Graphics, set Chrome to High performance and restart it. The tools below ask for the fast chip themselves.
 
+## Shelved: the WebGPU view
+
+`?renderer=webgpu` draws the same model with WebGPU: contact shadows, reflections between parts and steadier edges. It gained too little for its cost, so it has no button and does not get the finishes of stage 4.6. `?fx=base` turns its effects off; `?fx=ao,ssr,bloom` picks them.
+
 ## Check it
 
     npm test                  # motion, FIA limits, and gaps measured on the drawn surfaces
     node tools/check.mjs      # drives the app in Chrome; needs npm run dev
-    node tools/gpu.mjs        # the same for the new view
+    node tools/gpu.mjs        # the same for the shelved WebGPU view
     node tools/speed.mjs "?model=v6"   # uncapped fps; PLAIN=1 uses the chip Chrome picks
     node tools/hidden.mjs     # which parts nobody can see while the engine is closed
     node tools/docs.mjs       # retakes the pictures on this page

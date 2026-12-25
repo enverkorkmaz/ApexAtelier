@@ -102,6 +102,8 @@ function builder() {
 export function sheet(rows, t, { loop = false, from = null } = {}) {
   const P = rows.map((r) => r.map(V3)), N = normals(P, loop), n = P.length - 1, m = P[0].length - 1;
   const mid = new THREE.Vector3(), d = new THREE.Vector3();
+  // A ring that closes on itself without being told so has one normal where its ends meet, or a line shows there.
+  if (!loop) P.forEach((r, i) => { if (r[0].distanceTo(r[m]) < 1e-6) { N[i][0].add(N[i][m]).normalize(); N[i][m].copy(N[i][0]); } });
   let sum = 0;
   P.forEach((r, i) => { if (from) mid.copy(V3(from)); else { mid.set(0, 0, 0); r.forEach((p) => mid.add(p)); mid.divideScalar(m + 1); } r.forEach((p, j) => { sum += d.subVectors(p, mid).dot(N[i][j]); }); });
   if (sum < 0) for (const r of N) for (const v of r) v.negate();

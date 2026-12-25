@@ -22,7 +22,7 @@ test('bodywork stays inside the space the rules leave for it', () => {
     nose: ['bodyFront'], survivalCell: ['bodyFront', 'rollHoop', 'engineCover'], rollHoop: ['rollHoop', 'engineCover', 'bodyFront'], airbox: ['engineCover', 'rollHoop'],
     sidepod: ['sidepod', 'engineCover'], fairing: ['floor', 'sidepod', 'engineCover'], engineCover: ['engineCover', 'rollHoop', 'tail'], floor: ['floor', 'floorBib', 'floorFoot'], board: ['floorBoard', 'floorFoot'],
     frontWing: ['frontWing'], frontFlaps: ['frontWing'], frontPylons: ['frontPylon', 'bodyFront', 'frontWing'], frontEndplates: ['frontEndplate', 'footplate', 'diveplane', 'frontWing'],
-    rearWing: ['rearWing'], rearFlaps: ['rearWing'], rearEndplates: ['rearEndplate', 'rearPylon', 'rearWing', 'tail'], rearWingLights: ['rearEndplate'], mirrorBody: ['mirror'], crashStructure: ['tail'], rearLight: ['tail'], exhaustTail: ['tailpipe'],
+    rearWing: ['rearWing'], rearFlaps: ['rearWing'], rearEndplates: ['rearEndplate', 'rearPylon', 'rearWing', 'tail'], rearWingLights: ['rearEndplate'], mirrorBody: ['mirror'], crashStructure: ['tail'], rearLight: ['tail'], rearLightHousing: ['tail'], sidepodLip: ['sidepod', 'bodyFront'], exhaustTail: ['tailpipe'],
     coverGills: ['engineCover', 'rollHoop', 'tail'], floorVanes: ['floorLead'], bibStay: ['bibStay'], frontWingDrive: ['frontDrive'], frontStrake: ['frontStrake'], rearWingDrive: ['rearDrive'], rearWingRod: ['rearDrive'], rearWingBrace: ['rearBrace'],
   };
   const seen = new Set();

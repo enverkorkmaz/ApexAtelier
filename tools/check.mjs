@@ -26,6 +26,24 @@ await page.mouse.click(585, 505);
 assert.match(await page.textContent('#card h2'), /Crankshaft/, 'click on the model selects a part');
 assert.ok(await page.isHidden('#cut'), 'section belongs to the V6');
 
+// Opened with a frozen crank, the readouts under the model are filled without touching anything.
+for (const model of ['cylinder', 'v6', 'unit', 'car']) {
+  await open(`?model=${model}&deg=60&lang=en`); await page.waitForTimeout(700);
+  const values = await page.locator('#live dd').allTextContents();
+  assert.ok(values.length > 4 && values.every((v) => /\d/.test(v)), `${model} readouts: ${values}`);
+}
+// Sound: silent until asked for, then the note of the engine speed; it stops with the engine.
+await open('?model=v6&lang=en&rpm=9000');
+assert.equal(await page.evaluate(() => window.__apex.sound.hear()), null);
+await page.click('#sound'); await page.waitForTimeout(1800);
+const note = () => page.evaluate(() => { const { loud, step, tones } = window.__apex.sound.hear(); let k = 20; tones.forEach((v, i) => { if (i > 20 && v > tones[k]) k = i; }); return { loud, hz: k * step }; });
+const tuned = ({ loud, hz }, rpm) => { const n = hz / (rpm / 40); assert.ok(loud > 0.01, `loud ${loud}`); assert.ok(Math.abs(n - Math.round(n)) < 0.05 && n > 0.9 && n < 4.1, `${hz} Hz at ${rpm} rpm`); console.log('sound', rpm, 'rpm', hz.toFixed(0), 'Hz', loud.toFixed(3)); };
+tuned(await note(), 9000);
+await page.locator('#rpm').fill('6000'); await page.waitForTimeout(1800);
+tuned(await note(), 6000);
+await page.click('#play'); await page.waitForTimeout(1200);
+assert.ok((await note()).loud < 1e-3, 'silent while paused');
+
 // Whole engine: sections, clicking through a cut, taking apart, switching models.
 await open('?model=v6&deg=60&lang=en');
 // Click the plenum wherever the camera shows it.
@@ -113,7 +131,7 @@ for (const q of ['?model=v6&deg=60&lang=en&clean=1', '?model=v6&deg=60&lang=en&c
   assert.ok(changed > 800, `flame visible in ${q}`);
 }
 
-for (const [model, low, high] of [['cylinder', 0.35, 0.45], ['v6', 0.42, 0.52], ['unit', 0.45, 0.57], ['car', 0.9, 1.08]]) {
+for (const [model, low, high] of [['cylinder', 0.35, 0.45], ['v6', 0.42, 0.52], ['unit', 0.45, 0.57], ['car', 0.95, 1.2]]) {
   await open(`?model=${model}&deg=60&lang=en${model === 'cylinder' ? '' : '' + (model === 'car' ? '&cut=middle' : '&cut=across')}`);
   const glb = await page.evaluate(async () => {
     const buffer = await window.__apex.exportGlb();
