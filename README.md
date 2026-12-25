@@ -1,10 +1,10 @@
 # Apex Atelier
 
-**A 2026 Formula 1 engine you can run, cut open and take apart.**
+**A 2026 Formula 1 power unit you can run, cut open and take apart.**
 
-![The whole V6 running, with the burn glowing through the metal](docs/engine.jpg)
+![The whole power unit: the orange battery case around the electric motor, and the running V6 behind it](docs/engine.jpg)
 
-The whole V6 moves as it should: crankshaft, six cylinders, both heads, 24 valves, four camshafts and their gear train, turbocharger, foil-wrapped exhaust headers, wastegates, throttles, plenum, fuel lines, wiring, and water and oil pumps whose rotors turn inside their casings. It is the first step towards a whole car that you can explore down to its smallest part.
+The whole V6 moves as it should: crankshaft, six cylinders, both heads, 24 valves, four camshafts and their gear train, turbocharger, foil-wrapped exhaust headers, wastegates, throttles, plenum, fuel lines, wiring, and water and oil pumps whose rotors turn inside their casings. Ahead of it sits the electric side: the motor that drives the crank through its own planetary gear, and the battery with its power electronics. It is the first step towards a whole car that you can explore down to its smallest part.
 
 ## Look inside
 
@@ -15,6 +15,10 @@ Cut the engine across, along a bank or down the middle while it runs.
 ![The engine taken apart](docs/parts.jpg)
 
 Pull it apart with one slider, or hide the housings and watch the moving parts.
+
+| Inside the battery case | The electric motor, cut open |
+|---|---|
+| ![Four stacks of cells under their monitoring boards, the bars and the power electronics](docs/battery.jpg) | ![Rotor, stator, cooling jacket, planetary gear and the shaft to the crank](docs/motor.jpg) |
 
 ![The app with the exhaust headers selected and their card open](docs/app.jpg)
 
@@ -43,6 +47,8 @@ Every number on a part card says where it comes from:
 
 The engine is bolted into the car where the rules say: six studs to the chassis, four to the gearbox, 480 mm between the two faces. The turbo sits close behind the block with its nose in the V, and each bank's exhaust enters it from its own side, as in the FIA's own sketch. Its exact place is our choice. The rules also keep it inside a volume that the FIA publishes only as CAD data for teams and engine makers; we have not seen that file, so the turbo is not checked against it.
 
+The electric motor and battery follow the rules on place, speed, torque, voltage and colour: at least 70 % of the battery case must be orange. Their shapes follow published photos and drawings; sizes, gear ratio and the U-shaped case are our own. The front end of the space the FIA reserves for them is again CAD data we have not seen. Their cooling is not drawn yet, so their water ports are still open.
+
 The motion is exact for these dimensions. Cam lobes are computed from the path of the follower, and the piston crown is shaped so the closed chamber gives 16:1. The six cylinders fire 1-5-2-6-3-4 at gaps of 150° and 90°, as a 90° V6 with three crank pins must. Turbo speed is drawn at a fixed 12 times crank speed; the real one follows the exhaust gas. The flame starts at the plug, spreads, cools as the gas expands and leaves with the exhaust; its timing is representative and its look is a visual aid. Closed metal lets it shine through, and `?flame=0` hides it. This is not a combustion simulation.
 
 ## Roadmap
@@ -52,7 +58,7 @@ The motion is exact for these dimensions. Cam lobes are computed from the path o
 | 1 | One running cylinder with part cards | Done |
 | 2 | The whole V6: block, heads, camshafts, turbo, exhaust, sections | Done |
 | 2.5 | A more realistic look. WebGPU was tried and helped only a little. The outside now follows photos of real engines and the FIA mounting points: triangular side frames, slim cam covers, one foil-wrapped exhaust bundle, a round plenum, a front cover, a compact turbo tucked in behind the block, and the pipes, cables and sensors around it. The pumps have real insides and are driven by gears from the crank | Done |
-| 3 | The power unit: MGU-K, battery and cooling | Planned |
+| 3 | The power unit: MGU-K and battery are in; cooling comes next | In progress |
 | 4 | The whole car | Planned |
 | 5 | Workshop: change dimensions and see what happens | Planned |
 | 6 | A second vehicle | Planned |
@@ -65,7 +71,7 @@ The motion is exact for these dimensions. Cam lobes are computed from the path o
 
 The **New view** button, or `?renderer=webgpu`, draws the same engine with WebGPU: contact shadows, reflections between parts and in the floor, and steadier edges. The standard view stays the default and opens by itself where WebGPU is missing. `?fx=base` turns the effects off; `?fx=ao,ssr,bloom` picks them.
 
-Frames per second at 1280x720, no cap, playing:
+Frames per second of the V6 at 1280x720, no cap, playing:
 
 | | GTX 1050 | Intel HD 630 |
 |---|---|---|
@@ -74,7 +80,7 @@ Frames per second at 1280x720, no cap, playing:
 | Standard, cut across | 73 | 16 |
 | New view, cut across | 52 | 15 |
 
-Measured with a cool chip. Once it reaches about 85 °C, the cut views fall to around 50, the new view slightly below.
+The whole power unit runs at 90 (standard) and 63 (new view) on the GTX 1050, and 76 and 55 when cut across. Measured with a cool chip. Once it reaches about 85 °C, the cut views fall to around 50, the new view slightly below.
 
 **Laptops with two graphics chips:** Chrome on Windows picked the slow Intel chip here. In Windows Settings, Display, Graphics, set Chrome to High performance and restart it. The tools below ask for the fast chip themselves.
 
@@ -87,7 +93,7 @@ Measured with a cool chip. Once it reaches about 85 °C, the cut views fall to a
     node tools/docs.mjs       # retakes the pictures on this page
     node tools/look.mjs hero "?deg=60&view=hero"   # saves shots/hero.png
 
-`?model=` is v6 or cylinder. `?deg=` freezes the crank. `?cut=` is across, bank or middle, with `?at=` in mm. `?view=` accepts hero, front, rear, side, top, turbo, header, gears and bank for the V6, and hero, front, crown, train, crank and chamber for the cylinder. `?explode=1`, `?part=rod`, `?housing=0` and `?clean=1` also work.
+`?model=` is unit (the default), v6 (the engine alone) or cylinder. `?deg=` freezes the crank. `?cut=` is across, bank or middle, with `?at=` in mm. `?view=` accepts hero, front, rear, side, top, turbo, header, gears and bank for the V6, hero, front, rear, side, top, battery and motor for the whole power unit, and hero, front, crown, train, crank and chamber for the cylinder. `?explode=1`, `?part=rod`, `?housing=0` and `?clean=1` also work.
 
 An [Ancalimon AI Lab](https://github.com/enverkorkmaz/AncalimonAILab) project, under the [MIT License](LICENSE). Not affiliated with Formula 1, the FIA or any team.
 

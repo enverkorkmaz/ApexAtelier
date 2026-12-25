@@ -30,7 +30,7 @@ footer{position:fixed;left:0;right:0;bottom:0;padding:34px 24px 16px;background:
 #controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;margin:10px 0 8px}
 label{display:flex;align-items:center;gap:8px}
 select{font:inherit;color:inherit;background:#1b1c1f;border:1px solid var(--line);border-radius:5px;padding:3px 6px}
-#model{display:flex}#model button{border-radius:0}#model button:first-child{border-radius:6px 0 0 6px;border-right:0}#model button:last-child{border-radius:0 6px 6px 0}#model button[aria-pressed=true],#look[aria-pressed=true]{background:#ffffff24}#look:disabled{opacity:.5;cursor:default}
+#model{display:flex}#model button{border-radius:0}#model button:first-child{border-radius:6px 0 0 6px}#model button:not(:last-child){border-right:0}#model button:last-child{border-radius:0 6px 6px 0}#model button[aria-pressed=true],#look[aria-pressed=true]{background:#ffffff24}#look:disabled{opacity:.5;cursor:default}
 input{accent-color:var(--hot)}
 input[type=range]{width:110px}
 output{min-width:58px;font-variant-numeric:tabular-nums}

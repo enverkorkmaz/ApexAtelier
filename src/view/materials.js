@@ -139,6 +139,14 @@ export const MATERIALS = {
   sleeve: metal({ color: 0x8f9296, rough: 0.55, metalness: 0.2, finish: 6, bump: 0, grime: 0.05 }),
   fitting: metal({ color: 0x2456a6, rough: 0.27, finish: 0, bump: 0.008, grime: 0.05 }),
   steel: metal({ color: 0xa9adb1, rough: 0.26, finish: 2, bump: 0.02 }),
+  orange: metal({ color: 0xd44205, rough: 0.42, metalness: 0, finish: 0, bump: 0.02, grime: 0.1 }),
+  copper: metal({ color: 0xc87345, rough: 0.27, finish: 0, bump: 0.01, grime: 0.12 }),
+  laminated: metal({ color: 0x9297a0, rough: 0.42, finish: 3, bump: 0.06, grime: 0.06 }),
+  magnet: metal({ color: 0x55585f, rough: 0.32, finish: 0, bump: 0.01, grime: 0.08 }),
+  board: metal({ color: 0x0c3d29, rough: 0.42, metalness: 0.15, finish: 0, bump: 0.006, grime: 0.08 }),
+  pouch: metal({ color: 0xaeb2b8, rough: 0.4, metalness: 0.75, finish: 0, bump: 0.03, grime: 0.08 }),
+  plastic: metal({ color: 0xcfc6a8, rough: 0.5, metalness: 0, finish: 0, bump: 0.01, grime: 0.06 }),
+  sign: metal({ color: 0xf0b800, rough: 0.45, metalness: 0, finish: 0, bump: 0, grime: 0.02 }),
 };
 
 const FACTORY = new Map();
@@ -163,6 +171,7 @@ const CUT_TINT = new Map([
   [MATERIALS.piston, 0x7f8c99], [MATERIALS.pistonCrown, 0x7f8c99], [MATERIALS.titanium, 0xa08a68], [MATERIALS.cam, 0x6f7c8a],
   [MATERIALS.steel, 0x7d8791], [MATERIALS.castIron, 0x5d5f66], [MATERIALS.cover, 0x8d9299], [MATERIALS.frame, 0xc9ccd0], [MATERIALS.foil, 0xc4b48e], [MATERIALS.carbon, 0x33363b],
   [MATERIALS.billet, 0x98a6b3], [MATERIALS.wheelHot, 0x8f9098], [MATERIALS.pin, 0x3c434c],
+  [MATERIALS.laminated, 0x7f8894], [MATERIALS.copper, 0xc07a4c],
 ]);
 const CAPS = new Map();
 /** Freshly cut face of a material, for section views. */

@@ -6,15 +6,17 @@ import { createSection } from './section.js';
 import { highlighted } from './materials.js';
 import { partsFor } from '../core/parts.js';
 import { CYLINDERS, FIRING_ORDER, cycleAngle, turboRpm } from '../core/v6.js';
+import { motorRpm, crankTorque } from '../core/ers.js';
 import * as K from '../core/kinematics.js';
 
 const query = new URLSearchParams(location.search);
 const $ = (id) => document.getElementById(id);
 const TEXT = {
-  subtitle: ['2026 Formula 1 engine', '2026 Formula 1 motoru'],
-  v6: ['Whole V6', 'Tam V6'], cylinder: ['One cylinder', 'Tek silindir'],
+  subtitle: ['2026 Formula 1 power unit', '2026 Formula 1 güç ünitesi'],
+  unit: ['Whole power unit', 'Tüm güç ünitesi'], v6: ['V6 engine', 'V6 motor'], cylinder: ['One cylinder', 'Tek silindir'],
   section: ['Section', 'Kesit'], cutNone: ['Off', 'Kapalı'], cutAcross: ['Across the engine', 'Enine'], cutBank: ['Along the right bank', 'Sağ sıra boyunca'], cutMiddle: ['Down the middle', 'Ortadan boyuna'],
   firing: ['Cylinder', 'Silindir'], turbo: ['Turbo, shown at', 'Turbo, gösterilen'], flow: ['Fuel flow, FIA limit', 'Yakıt akışı, FIA sınırı'],
+  motor: ['Electric motor', 'Elektrik motoru'], boost: ['Electric torque at the crank, limit', 'Kranktaki elektrik torku, sınır'],
   crankTurn: ['Crank angle', 'Krank açısı'], meanSpeed: ['Mean piston speed', 'Ortalama piston hızı'], peak: ['Peak piston acceleration', 'En yüksek piston ivmesi'],
   look: ['New view (trial)', 'Yeni görüntü (deneme)'], noLook: ['New view: no WebGPU here', 'Yeni görüntü: WebGPU yok'],
   export: ['Save 3D model (GLB)', '3B modeli kaydet (GLB)'],
@@ -38,25 +40,30 @@ const wanted = query.get('renderer') === 'webgpu', able = await navigator.gpu?.r
 const gpu = wanted && able ? await import('./gpu/studio.js') : null;
 const studio = await (gpu?.buildStudio ?? buildStudio)($('view'), { still: query.has('deg'), footer: query.has('clean') ? 0 : 150, fx: query.get('fx') ?? 'all' });
 const { scene, camera, controls, renderer } = studio;
-const MODEL = query.get('model') === 'cylinder' ? 'cylinder' : 'v6';
+// 'unit' is the engine with its electric side; 'v6' the engine alone.
+const MODEL = ['cylinder', 'v6'].find((m) => m === query.get('model')) ?? 'unit', WHOLE = MODEL !== 'cylinder', UNIT = MODEL === 'unit';
 const PARTS = partsFor(MODEL);
-const engine = MODEL === 'v6' ? buildV6() : buildEngine();
-const SCALE = MODEL === 'v6' ? 0.006 : 0.01; // mm to scene units
+const engine = WHOLE ? buildV6({ electric: UNIT }) : buildEngine();
+const SCALE = WHOLE ? 0.006 : 0.01; // mm to scene units
 engine.root.scale.setScalar(SCALE);
-if (MODEL === 'v6') engine.root.position.set(0, 0.1, 0.95); // centre the long engine over the turntable
-if (MODEL === 'v6') studio.floor.position.y = -0.42;
+if (WHOLE) engine.root.position.set(0, 0.1, UNIT ? -1 : 0.95); // centre the long engine over the turntable
+if (WHOLE) studio.floor.position.y = UNIT ? -0.46 : -0.42;
 const clip = gpu?.adopt(engine.root);
 if (clip) { scene.add(clip); clip.add(engine.root); } else scene.add(engine.root);
 engine.pose(0);
 scene.updateMatrixWorld(true);
-const section = MODEL === 'v6' ? createSection(engine.root, SCALE, gpu && { clip, toNode: gpu.toNode, stencil: gpu.toStencil }) : null;
+const section = WHOLE ? createSection(engine.root, SCALE, gpu && { clip, toNode: gpu.toNode, stencil: gpu.toStencil }) : null;
 
 // ?deg= freezes the crank, ?explode=, ?part=, ?view= and ?clean=1 make repeatable pictures.
 const state = {
   deg: Number(query.get('deg') ?? 400), playing: !query.has('deg'), rpm: Number(query.get('rpm') ?? 10500),
   explode: Number(query.get('explode') ?? 0), selected: null,
 };
-const VIEWS = MODEL === 'v6' ? {
+const VIEWS = UNIT ? {
+  hero: [[10.2, 4.0, 7.6], [0, 0.62, 0]], front: [[0, 2.4, 13], [0, 0.7, 0]], cross: [[2.6, 3.0, 10.4], [0, 0.55, 0.4]], rear: [[-7.6, 4.2, -10.4], [0, 0.8, -0.4]],
+  top: [[0.01, 15, 3.4], [0, 0.4, 0]], side: [[14, 1.8, 0.1], [0, 0.75, 0.05]], bank: [[-9.2, 9.4, 5.2], [0.4, 0.4, 0]],
+  battery: [[5.4, 4.4, 7.6], [0, 0, 1.9]], motor: [[3.3, 0.85, 0.98], [0, 0.1, 0.98]],
+} : WHOLE ? {
   hero: [[6.1, 3.1, 7.5], [0.05, 0.92, 0.15]], front: [[0, 1.6, 11], [0, 0.95, 0]], cross: [[0.9, 2.1, 8.4], [0, 0.95, 0]], rear: [[-6.2, 3.4, -8.6], [0, 1.0, -0.3]],
   turbo: [[3.4, 2.5, -5.4], [0, 1.15, -1.25]], header: [[5.4, 0.5, 1.8], [0.9, 0.7, 0.2]], top: [[0.01, 12, 3], [0, 1, 0]],
   gears: [[1.6, 2.4, 6.4], [0, 0.95, 2.2]], side: [[11.5, 1.4, 0], [0, 1.0, 0]], bank: [[-7.2, 8.4, 3.4], [0.5, 0.45, 0.2]],
@@ -77,7 +84,7 @@ let pulled = 0;
 lookAt(view);
 if (query.has('clean')) document.body.classList.add('clean');
 
-const HOUSING = MODEL === 'v6' ? ['block', 'head', 'liner', 'seats', 'crankcase', 'camCovers', 'coilCovers', 'sideFrames', 'mounts', 'frontCover', 'wiring', 'waterPumps', 'oilPumps', 'valveAir', 'throttles', 'plenum', 'intakeRunners', 'airSprings'] : ['block', 'head', 'liner', 'seats'];
+const HOUSING = WHOLE ? ['block', 'head', 'liner', 'seats', 'crankcase', 'camCovers', 'coilCovers', 'sideFrames', 'mounts', 'frontCover', 'wiring', 'waterPumps', 'oilPumps', 'valveAir', 'throttles', 'plenum', 'intakeRunners', 'airSprings', ...(UNIT ? ['mguHousing', 'batteryCase'] : [])] : ['block', 'head', 'liner', 'seats'];
 const groupsOf = (id) => engine.parts.get(id).map((p) => p.group);
 const meshesOf = (id) => groupsOf(id).flatMap((g) => { const m = []; g.traverse((o) => o.isMesh && !o.userData.aid && m.push(o)); return m; });
 
@@ -113,7 +120,7 @@ function drawCard() {
 }
 // Bottom strip: the four strokes for one cylinder, the firing order for the whole engine.
 function drawCycle() {
-  const cells = MODEL === 'v6'
+  const cells = WHOLE
     ? FIRING_ORDER.map((id, i) => {
       const from = CYLINDERS[id - 1].firesAt, next = FIRING_ORDER[i + 1];
       return { key: String(id), text: `${t('firing')} ${id}`, size: (next ? CYLINDERS[next - 1].firesAt : 720 + CYLINDERS[FIRING_ORDER[0] - 1].firesAt) - from };
@@ -138,7 +145,7 @@ function drawText() {
     b.setAttribute('aria-pressed', state.selected === p.id);
     return b;
   }));
-  $('live').replaceChildren(...(MODEL === 'v6' ? ['crankTurn', 'meanSpeed', 'peak', 'turbo', 'flow'] : ['crank', 'speed', 'accel', 'volume', 'inLift', 'exLift', 'fuel']).map((k) => {
+  $('live').replaceChildren(...(WHOLE ? ['crankTurn', 'meanSpeed', 'peak', 'turbo', 'flow', ...(UNIT ? ['motor', 'boost'] : [])] : ['crank', 'speed', 'accel', 'volume', 'inLift', 'exLift', 'fuel']).map((k) => {
     const d = el('div');
     live[k] = el('dd');
     d.append(el('dt', t(k)), live[k]);
@@ -152,12 +159,16 @@ const cyclesPerSecond = () => 0.1 * 15 ** Number($('speed').value);
 function drawLive() {
   const { deg, rpm } = state, a = K.wrap(deg);
   let on, at;
-  if (MODEL === 'v6') {
+  if (WHOLE) {
     live.crankTurn.textContent = `${fmt(a)}°`;
     live.meanSpeed.textContent = `${fmt(K.meanPistonSpeed(rpm), 1)} m/s`;
     live.peak.textContent = `${fmt(Math.abs(K.pistonAcceleration(0, rpm)) / 9.80665)} g`;
     live.turbo.textContent = `${fmt(turboRpm(rpm))} ${lang ? 'dev/dk' : 'rpm'}`;
     live.flow.textContent = `${fmt(K.fuelEnergyFlow(rpm))} MJ/${lang ? 'sa' : 'h'}`;
+    if (UNIT) {
+      live.motor.textContent = `${fmt(motorRpm(rpm))} ${lang ? 'dev/dk' : 'rpm'}`;
+      live.boost.textContent = `${fmt(crankTorque(rpm))} Nm`;
+    }
     const first = CYLINDERS[FIRING_ORDER[0] - 1].firesAt;
     on = String(FIRING_ORDER.reduce((best, id) => (cycleAngle(id, deg) < cycleAngle(best, deg) ? id : best)));
     at = K.wrap(deg - first) / 720;
@@ -200,7 +211,7 @@ for (const b of $('model').children) b.onclick = () => {
 
 // Section planes in the engine frame: normal towards the kept side, and how far the slider travels.
 const CUTS = {
-  across: { normal: [0, 0, -1], from: -540, to: 195, start: 92, view: 'cross' },
+  across: { normal: [0, 0, -1], from: -540, to: UNIT ? 780 : 195, start: UNIT ? 350 : 92, view: 'cross' },
   bank: { normal: [Math.SQRT1_2, -Math.SQRT1_2, 0], from: -110, to: 110, start: 0, view: 'bank' },
   middle: { normal: [-1, 0, 0], from: -260, to: 260, start: 0, view: 'side' },
 };
@@ -287,7 +298,7 @@ if (query.has('part')) select(query.get('part'));
 
 // Step back and up as the engine comes apart, keeping whatever angle the user chose.
 function pullBack(to) {
-  const far = MODEL === 'v6' ? 0.95 : 0.9, lift = MODEL === 'v6' ? 0.75 : 1;
+  const far = UNIT ? 0.8 : WHOLE ? 0.95 : 0.9, lift = WHOLE ? 0.75 : 1;
   const grow = (1 + far * to) / (1 + far * pulled), rise = (to - pulled) * lift;
   camera.position.sub(controls.target).multiplyScalar(grow).add(controls.target);
   camera.position.y += rise;
@@ -306,8 +317,8 @@ renderer.setAnimationLoop((now) => {
   if (shown !== pulled) pullBack(shown);
   engine.setExplode(shown);
   // Closed metal hides the burn, so it shines through. Above three firings a second it softens instead of flickering.
-  const firings = state.playing ? cyclesPerSecond() * (MODEL === 'v6' ? 6 : 1) : 0;
-  engine.setFlame({ shown: $('flame').checked, gain: Math.min(1, 3 / Math.max(firings, 1e-3)), through: MODEL === 'v6' && $('housing').checked && !section.active() });
+  const firings = state.playing ? cyclesPerSecond() * (WHOLE ? 6 : 1) : 0;
+  engine.setFlame({ shown: $('flame').checked, gain: Math.min(1, 3 / Math.max(firings, 1e-3)), through: WHOLE && $('housing').checked && !section.active() });
   engine.pose(state.deg);
   if (section) { engine.root.updateMatrixWorld(true); section.update(); }
   drawLive();

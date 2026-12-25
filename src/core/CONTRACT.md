@@ -92,3 +92,16 @@ outboard (exhaust side) in BOTH banks, so the left bank is a mirror image. Banks
   ring's centre. `rotorAngles(shaftDeg)` -> `{ inner, ring }`. The rotor touches the ring at every angle and never enters it.
 - `FUEL_PUMP` `{ lobes, lift, near, roller, z }`, `plungerHeight(angle)` -> roller centre above the camshaft axis, and
   `fuelLobe(n)` -> the cam outline that produces it.
+
+## ers.js
+- `ERS_LIMITS` `{ power, efficiency, crankTorque, volts, windowMJ, rechargeMJ, motorRpm, motorKg, caseKg }`: FIA limits only
+  (kW, Nm at the crank, V, MJ, rpm, kg).
+- `MGUK`: the electric motor and its planetary gear, on the crank axis ahead of the engine; z values in the engine frame. The
+  crank turns the carrier, the ring stands still, the sun turns the rotor `MOTOR_RATIO` = 1 + ring / sun times as fast, the same
+  way. `motorRpm(rpm)` stays at or below the 60000 rpm limit up to 12000 rpm engine speed.
+- `crankTorque(rpm)` -> most torque the motor may add at the crank: 500 Nm up to `FULL_POWER_RPM`, then 350 kW * 0.97.
+- `PLANETARY` `{ sun, planets, reach }`, same fields as `GEARS`. Planet centres are given for crank angle 0 and travel with the
+  crank; `turn` and `phase` are absolute. The ring has a tooth at angle 0 + k*360/ring. Teeth face gaps at every crank angle.
+- `CELLS`, `CELL_COUNT`, `PACK_VOLTS`, `PACK_AMPS`, `FULL_POWER_SECONDS`: all cells in series, full voltage below 1000 V.
+- `CASE`: outline of the battery case, a U around the motor. `inErsVolume([x, y, z])` tests a point against the cross-section of
+  RV-PU-ERS (Appendix C2.3) and the chassis face. The front end of that volume is an FIA CAD surface that is not public.

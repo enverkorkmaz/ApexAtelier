@@ -11,6 +11,7 @@ import { createFlames } from './flame.js';
 import * as P from './pieces.js';
 import { buildPumps, DRIVE_SLOT, WATER_INLET } from './pumps.js';
 import { buildFuelPump, buildPlumbing, PUMP_LEAN, wastegate } from './plumbing.js';
+import { buildErs } from './ers.js';
 import { FUEL_PUMP } from '../core/pumps.js';
 
 const ROWS = [1, 0, -1].map((k) => k * V6.boreSpacing);
@@ -110,7 +111,8 @@ function headGeometry() {
   return smooth(merge(skins), 0.45);
 }
 
-export function buildV6() {
+/** `electric` adds the motor and battery ahead of the engine. */
+export function buildV6({ electric = false } = {}) {
   const rig = createRig('ApexV6');
   const { root, parts, part, add, place } = rig;
   const fill = (g, entries) => { for (const [geo, m, name] of entries) add(g, geo, m, name); };
@@ -139,7 +141,7 @@ export function buildV6() {
     });
     const main = SPEC.mainJournalDia / 2;
     for (const [a, b] of [[131.6, 163], [30.6, 70.4], [-70.4, -30.6], [-163, -131.6]]) journal.push(barZ(main, a, b, { chamfer: 0.8 }));
-    steel.push(barZ(13.5, 162, 188, { hole: 6, chamfer: 1 }), barZ(31, -174, -162.5, { hole: 12, chamfer: 1 }));
+    steel.push(barZ(13.5, 162, 188, { hole: 9.5, chamfer: 1 }), barZ(31, -174, -162.5, { hole: 12, chamfer: 1 }));
     const fit = Array.from({ length: 8 }, (_, i) => barZ(3.4, -177, -173.5, { chamfer: 0.4, seg: 20 }).translate(22 * Math.cos((i * TAU) / 8), 22 * Math.sin((i * TAU) / 8), 0));
     add(crankG, merge(steel), M.crank); add(crankG, merge(journal), M.journal, 'journals');
     add(crankG, merge(heavy), M.steel); add(crankG, merge(fit), M.bolt);
@@ -629,6 +631,7 @@ export function buildV6() {
 
   // ================================================================ pumps, pipes, cables and sensors
   moving.push(buildPumps(rig, crank));
+  if (electric) moving.push(buildErs(rig, crank));
   buildPlumbing(rig);
   // Oil to and from the turbo bearings.
   {

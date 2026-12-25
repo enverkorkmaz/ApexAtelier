@@ -5,9 +5,10 @@ import { SPEC } from './spec.js';
 import { clearanceVolume } from './kinematics.js';
 import { V6, TURBO, MOUNTS, FIRING_ORDER } from './v6.js';
 import { PUMP_RATIO, GEROTOR, FUEL_PUMP } from './pumps.js';
+import { ERS_LIMITS as E, MGUK, MOTOR_RATIO, motorRpm, FULL_POWER_RPM, FULL_POWER_SECONDS, CELL_COUNT, CELLS, PACK_VOLTS, PACK_AMPS } from './ers.js';
 
 const n = (v, d = 1) => Number(v.toFixed(d));
-const CYL = ['cylinder'], ENGINE = ['v6'];
+const CYL = ['cylinder'], ENGINE = ['v6', 'unit'], UNIT = ['unit'];
 // `only` limits a card to one model; `v6` replaces fields when the whole engine is shown.
 const ALL = [
   { id: 'piston', name: ['Piston', 'Piston'],
@@ -162,8 +163,44 @@ const ALL = [
   { id: 'wiring', only: ENGINE, name: ['Wiring and sensors', 'Kablolar ve sensörler'],
     text: ['Feeds coils, injectors, throttles and wastegates, and brings back signals: camshafts, knock, plenum pressure, turbo speed, exhaust heat and oxygen. The control unit itself sits in the chassis. A real engine carries still more.', 'Bobinleri, enjektörleri, gaz kelebeklerini ve wastegate valflerini besler; sinyal getirir: eksantrik, vuruntu, hazne basıncı, turbo hızı, egzoz ısısı ve oksijen. Kontrol ünitesi şasidedir. Gerçek motorda daha da fazlası vardır.'],
     facts: [['Knock sensors, at most one per cylinder', 'Vuruntu sensörü, silindir başına en çok bir', '4', 'rep', '≤ 6'], ['Exhaust heat sensors', 'Egzoz ısı sensörü', '6', 'rep'], ['Routing', 'Yol', '', 'rep']] },
+  { id: 'mguShaft', only: UNIT, name: ['Electric motor shaft', 'Elektrik motoru mili'],
+    text: ['The only link between engine and electric motor. Splines at both ends let it slide out, and its thin middle twists a little to soften shocks. The black ring is the sensor that reads the torque for the FIA.', 'V6 ile elektrik motoru arasındaki tek bağ. İki ucundaki kamalar sayesinde sökülebilir, ince ortası hafifçe burularak darbeleri yumuşatır. Siyah halka, torku FIA için ölçen sensördür.'],
+    facts: [['Torque limit, counted at the crank', 'Tork sınırı, krankta', `${E.crankTorque} Nm`, 'fia'], ['One shaft carries all the power', 'Bütün gücü tek mil taşır', '', 'fia'], ['Joins the crank at its front end', 'Kranka ön uçtan bağlanır', '', 'fia'], ['Diameter and splines', 'Çap ve kamalar', '', 'rep']] },
+  { id: 'mguGears', only: UNIT, name: ['Electric motor gears', 'Elektrik motoru dişlileri'],
+    text: ['A planetary gear: the crank turns the frame with four small wheels, they roll inside the fixed ring and drive the little sun gear on the motor shaft much faster.', 'Planet dişli takımı: krank, dört küçük çarkı taşıyan gövdeyi çevirir. Çarklar sabit halkanın içinde yuvarlanır ve elektrik motorunun milindeki küçük güneş dişliyi çok daha hızlı döndürür.'],
+    facts: [['Teeth: sun / planets / ring', 'Diş: güneş / planet / halka', `${MGUK.sun} / ${MGUK.planet} / ${MGUK.ring}`, 'rep'], ['Motor speed against the crank', 'Kranka göre elektrik motoru hızı', `${MOTOR_RATIO} ×`, 'calc'], ['The ratio must stay fixed', 'Oran sabit kalmalı', '', 'fia']] },
+  { id: 'mguRotor', only: UNIT, name: ['Electric motor rotor', 'Elektrik motoru rotoru'],
+    text: ['The spinning half of the electric motor. Magnets sit on its outside, and a wound carbon sleeve keeps them from flying off. The balance rings at both ends are trimmed after assembly.', 'Elektrik motorunun dönen yarısı. Mıknatıslar dış yüzeydedir; sarma karbon kılıf savrulmalarını önler. İki uçtaki denge halkaları montajdan sonra taşlanır.'],
+    facts: [['Speed when the engine runs at 12,000', 'V6 12.000 devirdeyken hızı', `${motorRpm(12000)} rpm`, 'rep', `≤ ${E.motorRpm} rpm`], ['Speed of its surface there', 'O hızda yüzey hızı', `${n((MGUK.rotorDia / 1000) * Math.PI * motorRpm(12000) / 60, 0)} m/s`, 'calc'], ['Diameter / magnet poles', 'Çap / mıknatıs kutbu', `${MGUK.rotorDia} mm / ${MGUK.poles}`, 'rep']] },
+  { id: 'mguStator', only: UNIT, name: ['Electric motor stator', 'Elektrik motoru statoru'],
+    text: ['The still half: a stack of very thin steel sheets with flat copper bars in its slots. Three phase currents make a magnetic field that runs round and pulls the rotor along. Under braking it works as a generator.', 'Duran yarı: yarıklarında yassı bakır çubuklar olan çok ince çelik saclar. Üç fazlı akım, dönen bir manyetik alan kurup rotoru peşinden çeker. Frende jeneratör olarak çalışır.'],
+    facts: [['Electrical power, driving or braking', 'Elektrik gücü, sürüşte ya da frende', `${E.power} kW`, 'fia'], ['Full power possible from', 'Tam güce ulaşılan V6 devri', `${n(FULL_POWER_RPM, 0)} rpm`, 'calc'], ['Slots / bars in each', 'Yarık / her birinde çubuk', `${MGUK.slots} / 4`, 'rep'], ['Sheet thickness', 'Sac kalınlığı', '0.1 mm', 'rep', '≥ 0.05 mm']] },
+  { id: 'mguHousing', only: UNIT, name: ['Electric motor casing', 'Elektrik motoru gövdesi'],
+    text: ['Gear case, barrel and end cap. Water runs through the channels of a jacket around the stator; the two blue ports feed it. The casing must also hold back the pieces if something inside breaks.', 'Dişli kutusu, gövde ve arka kapak. Statoru saran ceketin kanallarında su dolaşır, iki mavi ağızdan beslenir. İçeride bir şey kırılırsa parçaları da bu gövde tutmak zorundadır.'],
+    facts: [['Least mass of the motor with its gears', 'Dişlileriyle en az kütlesi', `${E.motorKg} kg`, 'fia'], ['Pieces must stay inside', 'Kopan parçalar içeride kalmalı', '', 'fia'], ['Diameter of the barrel', 'Gövde çapı', `${MGUK.casingDia} mm`, 'rep'], ['Place: on the crank axis, ahead of the engine', 'Yer: krank ekseninde, V6\'nın önünde', '', 'rep']] },
+  { id: 'phaseCables', only: UNIT, name: ['Phase cables', 'Faz kabloları'],
+    text: ['Three thick cables carry the current between motor and power electronics. Orange means high voltage. If one is unplugged or damaged, the system must switch itself off.', 'Üç kalın kablo, akımı elektrik motoru ile sürücüsü arasında taşır. Turuncu, yüksek gerilim demektir. Biri çıkar ya da hasar görürse sistem kendini kapatmak zorundadır.'],
+    facts: [['High-voltage cables must be orange', 'Yüksek gerilim kabloları turuncu olmalı', '', 'fia'], ['Length and routing', 'Uzunluk ve yol', '', 'rep']] },
+  { id: 'batteryCase', only: UNIT, name: ['Battery case', 'Batarya kutusu'],
+    text: ['Sits under the fuel tank, inside the chassis. Shaped like a U here, so its arms stand beside the motor. Round vents let gas out if a cell fails; the yellow handle on top cuts the battery off by hand.', 'Şasinin içinde, yakıt deposunun altında durur. Burada U biçimindedir, iki kolu elektrik motorunun yanlarına uzanır. Bir hücre bozulursa gaz yuvarlak kapaklardan çıkar; üstteki sarı kol bataryayı elle ayırır.'],
+    facts: [['Orange share of the outside, at least', 'Dış yüzeyde turuncu payı, en az', '70 %', 'fia'], ['Least mass with contents', 'İçindekilerle en az kütle', `${E.caseKg} kg`, 'fia'], ['Lies inside the FIA cross-section', 'FIA kesitinin içinde kalır', '', 'fia'], ['Shape and size', 'Biçim ve ölçü', '', 'rep']] },
+  { id: 'batteryCells', only: UNIT, name: ['Battery cells', 'Batarya hücreleri'],
+    text: ['Thin lithium-ion pouches in four stacks, all in series: each copper strip leads from one cell to the next. The battery is small but gives and takes its charge within seconds.', 'Dört yığın halinde ince lityum iyon hücreler, hepsi seri bağlı: her bakır şerit bir hücreden sonrakine geçer. Batarya küçüktür ama enerjisini saniyeler içinde verip alır.'],
+    facts: [['Usable on track', 'Pistte kullanılabilen', `${E.windowMJ} MJ`, 'fia'], ['Recharge per lap, at most', 'Tur başına şarj, en çok', `${E.rechargeMJ} MJ`, 'fia'], ['Full power would empty that in', 'Tam güçte boşalma süresi', [`${n(FULL_POWER_SECONDS)} s`, `${n(FULL_POWER_SECONDS)} sn`.replace('.', ',')], 'calc'], ['Cells', 'Hücre', `${CELL_COUNT}`, 'rep'], ['Voltage when full', 'Doluyken gerilim', `${n(PACK_VOLTS.full, 0)} V`, 'rep', `≤ ${E.volts} V`]] },
+  { id: 'batteryBoards', only: UNIT, name: ['Cell monitoring', 'Hücre izleme kartları'],
+    text: ['Measure voltage and temperature of every cell, even out their charge and shut the system down if one misbehaves.', 'Her hücrenin gerilimini ve sıcaklığını ölçer, şarjlarını eşitler ve biri bozulursa sistemi kapatır.'],
+    facts: [['Required by the rules', 'Kurallar zorunlu tutar', '', 'fia'], ['Boards', 'Kart', `${CELLS.stacks}`, 'rep']] },
+  { id: 'powerElectronics', only: UNIT, name: ['Electric motor control', 'Elektrik motoru sürücüsü'],
+    text: ['Turns the battery\'s direct current into the three alternating currents of the motor, and back again under braking. Three switching modules, one per phase, next to a large capacitor.', 'Bataryanın doğru akımını motorun üç alternatif akımına çevirir, frende tersini yapar. Her faza bir anahtarlama modülü ve yanlarında büyük bir kondansatör.'],
+    facts: [['Current at full power', 'Tam güçte akım', `${n(PACK_AMPS, 0)} A`, 'calc'], ['Must sit in the battery case', 'Batarya kutusunun içinde olmalı', '', 'fia'], ['Layout', 'Yerleşim', '', 'rep']] },
+  { id: 'hvSafety', only: UNIT, name: ['High-voltage safety', 'Yüksek gerilim güvenliği'],
+    text: ['The white fuse sits close to the cells. Two contactors, the black drums, part plus and minus whenever the system is off. Two sensors around the bars count all the energy for the FIA.', 'Beyaz sigorta hücrelerin hemen yanındadır. Siyah silindirler, sistem kapalıyken artı ve eksiyi ayıran iki kontaktördür. Çubukları saran iki sensör bütün enerjiyi FIA için sayar.'],
+    facts: [['Contactors, at least', 'Kontaktör, en az', '2', 'fia'], ['Energy sensors', 'Enerji sensörü', '2', 'fia'], ['Switch-off time, at most', 'Kapanma süresi, en çok', ['2 s', '2 sn'], 'fia'], ['Layout', 'Yerleşim', '', 'rep']] },
+  { id: 'dcdc', only: UNIT, name: ['Low-voltage supply', 'Düşük gerilim beslemesi'],
+    text: ['Makes the car\'s low voltage from the big battery: control units, pumps and sensors run on it. A diode keeps current from flowing back.', 'Büyük bataryadan aracın düşük gerilimini üretir: kontrol üniteleri, pompalar ve sensörler bununla çalışır. Bir diyot akımın geri akmasını önler.'],
+    facts: [['Must sit in the battery case', 'Batarya kutusunun içinde olmalı', '', 'fia'], ['One-way diode', 'Tek yönlü diyot', '', 'fia'], ['Layout', 'Yerleşim', '', 'rep']] },
 ];
 
-/** Cards for a model: 'cylinder' or 'v6'. */
+/** Cards for a model: 'cylinder', 'v6' (engine alone) or 'unit' (engine with motor and battery). */
 export const partsFor = (model) =>
-  ALL.filter((p) => !p.only || p.only.includes(model)).map(({ v6, only, ...p }) => (model === 'v6' ? { ...p, ...v6 } : p));
+  ALL.filter((p) => !p.only || p.only.includes(model)).map(({ v6, only, ...p }) => (model === 'cylinder' ? p : { ...p, ...v6 }));

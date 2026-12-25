@@ -47,6 +47,21 @@ await page.locator('#explode').fill('1');
 await page.waitForTimeout(1500);
 assert.ok(await page.evaluate(() => window.__apex.engine.parts.get('plenum')[0].group.position.y > 400));
 for (const b of await page.locator('#list button').all()) { await b.click(); assert.ok(!(await page.isHidden('#card'))); }
+await open('?deg=60&lang=en');
+assert.equal(await page.evaluate(() => window.__apex.MODEL), 'unit');
+await page.mouse.click(...await page.evaluate(() => {
+  const { engine, studio, THREE } = window.__apex, v = engine.root.localToWorld(new THREE.Vector3(60, 71, 690)).project(studio.camera);
+  return [((v.x + 1) / 2) * innerWidth, ((1 - v.y) / 2) * innerHeight];
+}));
+assert.match(await page.textContent('#card h2'), /Battery case/);
+await page.keyboard.press('Escape');
+for (const kind of ['across', 'bank', 'middle']) {
+  await page.selectOption('#cutKind', kind);
+  await page.waitForTimeout(400);
+  assert.ok(await page.evaluate(() => window.__apex.section.crossed()) > 15, `${kind} cuts through the power unit`);
+}
+await page.selectOption('#cutKind', 'none');
+for (const b of await page.locator('#list button').all()) { await b.click(); assert.ok(!(await page.isHidden('#card'))); }
 await page.click('#model button[data-model=cylinder]');
 await page.waitForFunction(() => window.__apex?.ready && window.__apex.MODEL === 'cylinder');
 
@@ -68,8 +83,8 @@ for (const q of ['?model=v6&deg=60&lang=en&clean=1', '?model=v6&deg=60&lang=en&c
   assert.ok(changed > 800, `flame visible in ${q}`);
 }
 
-for (const [model, low, high] of [['cylinder', 0.35, 0.45], ['v6', 0.42, 0.52]]) {
-  await open(`?model=${model}&deg=60&lang=en${model === 'v6' ? '&cut=across' : ''}`);
+for (const [model, low, high] of [['cylinder', 0.35, 0.45], ['v6', 0.42, 0.52], ['unit', 0.42, 0.54]]) {
+  await open(`?model=${model}&deg=60&lang=en${model === 'cylinder' ? '' : '&cut=across'}`);
   const glb = await page.evaluate(async () => {
     const buffer = await window.__apex.exportGlb();
     const { GLTFLoader } = await import('/node_modules/three/examples/jsm/loaders/GLTFLoader.js');
@@ -87,7 +102,7 @@ for (const [model, low, high] of [['cylinder', 0.35, 0.45], ['v6', 0.42, 0.52]])
 
 for (const [w, h] of [[1280, 720], [1920, 1080]]) {
   await page.setViewportSize({ width: w, height: h });
-  for (const q of ['?model=v6', '?model=v6&cut=bank', '?model=v6&view=turbo&cut=middle', '?model=v6&explode=1', '?model=cylinder']) {
+  for (const q of ['?model=unit', '?model=unit&cut=across', '?model=unit&cut=middle', '?model=v6', '?model=v6&cut=bank', '?model=v6&view=turbo&cut=middle', '?model=v6&explode=1', '?model=cylinder']) {
     await open(q);
     await page.waitForTimeout(5000);
     const r = await page.evaluate(() => ({ fps: Math.round(window.__apex.fps), calls: window.__apex.studio.renderer.info.render.calls }));
