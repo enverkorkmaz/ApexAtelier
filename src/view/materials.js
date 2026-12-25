@@ -177,6 +177,8 @@ float dimple(vec2 s){
 }
 #endif`;
 
+/** 1 while a part stands alone: then nothing around it takes its light away. */
+export const ALONE = { value: 0 };
 /** Places the lamps hardly reach: the cockpit, the inside of a wheel, the skin's inner face. They would shine like the outside otherwise. */
 const HOLLOW = /* glsl */ `
 #ifdef HOLLOW
@@ -195,6 +197,7 @@ const HOLLOW = /* glsl */ `
 #if NUM_CLIPPING_PLANES > 0
   open_ = mix(open_, 1., .7); // cut open: light falls in
 #endif
+  open_ = mix(open_, 1., .85 * uAlone);
   reflectedLight.indirectDiffuse *= open_; reflectedLight.indirectSpecular *= open_; reflectedLight.directDiffuse *= mix(1., open_, .6); reflectedLight.directSpecular *= mix(1., open_, .8);
 #ifdef USE_CLEARCOAT
   clearcoatSpecularIndirect *= open_; clearcoatSpecularDirect *= mix(1., open_, .8);
@@ -214,13 +217,14 @@ function metal({ color, rough, metalness = 1, finish = 0, plain = finish, bump =
   m.onBeforeCompile = (s) => {
     s.uniforms.uBump = { value: bump };
     s.uniforms.uGrime = { value: grime };
+    if (hollow) s.uniforms.uAlone = ALONE;
     s.uniforms.uGrain = { value: GRAIN };
     if (finish === 11) s.uniforms.uDecals = { value: DECALS };
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vObj;\n#if FINISH == 8\nvarying vec2 vFoil;\n#endif\n#if FINISH > 10\nvarying vec3 vFace;\n#endif')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvObj = position;\n#if FINISH == 8\nvFoil = uv;\n#endif\n#if FINISH > 10\nvFace = normal;\n#endif');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nuniform float uBump, uGrime;\nuniform mat3 normalMatrix;\n#if FINISH == 8\nvarying vec2 vFoil;\n#endif\n${NOISE}`)
+      .replace('#include <common>', `#include <common>\nuniform float uBump, uGrime;\n#ifdef HOLLOW\nuniform float uAlone;\n#endif\nuniform mat3 normalMatrix;\n#if FINISH == 8\nvarying vec2 vFoil;\n#endif\n${NOISE}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         float px = length(fwidth(vObj));
         float keep = 1. - smoothstep(.12, .42, px * FINEST);

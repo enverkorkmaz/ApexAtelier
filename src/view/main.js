@@ -9,6 +9,7 @@ import { watch } from './rig.js';
 import { startLights } from './loading.js';
 import { nearFirst } from './order.js';
 import { createSection } from './section.js';
+import { createSolo } from './solo.js';
 import { MATERIALS, highlighted } from './materials.js';
 import { createSound } from './sound.js';
 import { partsFor } from '../core/parts.js';
@@ -29,6 +30,8 @@ const TEXT = {
   motor: ['Electric motor', 'Elektrik motoru'], boost: ['Electric torque at the crank, limit', 'Kranktaki elektrik torku, sınır'],
   crankTurn: ['Crank angle', 'Krank açısı'], meanSpeed: ['Mean piston speed', 'Ortalama piston hızı'], peak: ['Peak piston acceleration', 'En yüksek piston ivmesi'],
   export: ['Save 3D model (GLB)', '3B modeli kaydet (GLB)'],
+  alone: ['Show it alone', 'Tek başına göster'], back: ['Back to the whole', 'Bütüne dön'], backCar: ['Back to the car', 'Arabaya dön'],
+  previous: ['Previous part', 'Önceki parça'], next: ['Next part', 'Sonraki parça'], where: ['Where it sits', 'Yerini göster'], onlyPart: ['Only the part', 'Yalnız parça'], allOf: ['Show all', 'Hepsini göster'], oneOf: ['Show one', 'Birini göster'],
   rpm: ['Engine speed', 'Motor devri'], slow: ['Playback', 'Oynatma'], explode: ['Take apart', 'Parçala'],
   housing: ['Show housings', 'Gövdeyi göster'], cooling: ['Show cooling', 'Soğutmayı göster'], flame: ['Show combustion', 'Yanmayı göster'],
   play: ['Play', 'Oynat'], pause: ['Pause', 'Durdur'], soundOn: ['Sound on', 'Sesi aç'], soundOff: ['Sound off', 'Sesi kapat'], slower: ['slower', 'yavaş'],
@@ -143,6 +146,7 @@ for (const id of BURIED) for (const m of meshesOf(id)) m.layers.set(UNDER);
 // Single pieces of parts that show otherwise. Seen from 1000 places, near and far, these never came into view.
 const TUCKED = ['damper', 'damperSpring', 'torsionBar', 'rocker', 'fuelHatch', 'fuelCoupling', 'brakeUnitMotor', 'controlUnitRibs', 'discHoles'];
 if (CAR) for (const id of ['frontSuspension', 'fuelCell', 'brakeLines', 'controlUnit', 'brakes']) for (const m of meshesOf(id)) if (TUCKED.includes(m.name)) m.layers.set(UNDER);
+const plain = { light: scene.environment, paper: studio.sweep.material }; // the engine's studio, also for a part of the car that stands alone
 // The floor of the car's hall mirrors its outside. The trial view in gpu/ traces its own reflections.
 const hall = CAR && !gpu ? carHall(renderer, studio, engine.engine.root) : null;
 // Left out: what stands deep inside, and pieces too small for its soft picture.
@@ -160,11 +164,56 @@ function skipHidden(closed, covered) {
   return see(shade.camera.layers, false);
 }
 
+// One part by itself. The shelved WebGPU view does without it.
+const solo = gpu ? null : createSolo({
+  renderer, scene, camera, controls, key: studio.key, sweep: studio.sweep, root: engine.root, section, groupsOf, plain, clean: query.has('clean'),
+  sweepPose(each) {
+    engine.setExplode(0);
+    for (let i = 0; i <= 8; i++) { engine.pose(state.deg + (i % 8) * 90, drive()); engine.root.updateMatrixWorld(true); if (i < 8) each(); }
+  },
+});
+let marked = [];
+/** Lights up the selected part, except where it stands alone and has nothing to stand out from. */
+function mark() {
+  for (const m of marked) m.material = m.userData.own;
+  marked = state.selected && !(solo?.on && !solo.placed) ? meshesOf(state.selected) : [];
+  for (const m of marked) { m.userData.own = m.material; m.material = gpu ? gpu.toNode(highlighted(m.userData.metal)) : highlighted(m.material); }
+}
+/** group: the piece that was clicked, such as one of four tyres. */
+let clicked = null, comeBack = null;
+function alone(id = state.selected) {
+  if (!solo || !id) return;
+  if (!solo.on) {
+    comeBack = { pulled, cut: $('cutKind').value, at: $('cutAt').value };
+    for (const list of engine.parts.values()) for (const { group } of list) group.visible = true;
+    shown = pulled = 0;
+  }
+  $('cutKind').value = 'none'; cut();
+  document.body.classList.add('solo');
+  solo.enter(id, id === state.selected ? clicked : null);
+  if (state.selected !== id) { state.selected = id; clicked = null; }
+  refresh();
+}
+function together() {
+  if (!solo?.on) return;
+  solo.leave();
+  document.body.classList.remove('solo');
+  shown = state.explode; pulled = comeBack.pulled;
+  $('cutKind').value = comeBack.cut; $('cutAt').value = comeBack.at; cut();
+  housing(); cooling(); bodywork();
+  mirrored = ''; hall?.touch();
+  refresh();
+}
+/** After the part, or the way it is shown, has changed. */
+function refresh() {
+  mark(); drawCard(); wake();
+  document.body.classList.toggle('placed', Boolean(solo?.placed));
+  for (const b of $('list').querySelectorAll('button')) { const on = b.dataset.id === state.selected; b.setAttribute('aria-pressed', on); if (on && solo?.on) b.scrollIntoView({ block: 'center' }); }
+}
 function select(id) {
-  if (state.selected) for (const m of meshesOf(state.selected)) m.material = m.userData.own;
+  if (solo?.on) { if (id) alone(id); else together(); return; }
   state.selected = id;
-  if (id) for (const m of meshesOf(id)) { m.userData.own = m.material; m.material = gpu ? gpu.toNode(highlighted(m.userData.metal)) : highlighted(m.material); }
-  drawCard();
+  mark(); drawCard();
   for (const b of $('list').children) b.setAttribute('aria-pressed', b.dataset.id === id);
 }
 function el(tag, text, props = {}) {
@@ -176,7 +225,8 @@ function drawCard() {
   const card = $('card'), p = PARTS.find((x) => x.id === state.selected);
   card.hidden = !p;
   if (!p) return;
-  const close = el('button', '×', { className: 'close', onclick: () => select(null) });
+  const held = card.contains(document.activeElement) ? document.activeElement.id : '';
+  const close = el('button', '×', { className: 'close', onclick: () => { together(); select(null); } });
   close.setAttribute('aria-label', t('close'));
   const table = el('table');
   for (const f of p.facts) {
@@ -188,7 +238,21 @@ function drawCard() {
     a.append(tag);
     b.textContent = Array.isArray(f[2]) ? f[2][lang] : number(f[2]);
   }
-  card.replaceChildren(close, el('h2', p.name[lang]), el('p', p.text[lang]), table);
+  const row = el('div', null, { className: 'alone' });
+  if (solo) {
+    const step = (by) => () => alone(PARTS[(PARTS.indexOf(p) + by + PARTS.length) % PARTS.length].id);
+    const add = (id, text, onclick, props = {}) => row.append(el('button', text, { id, onclick, ...props }));
+    if (!solo.on) add('alone', t('alone'), () => alone());
+    else {
+      add('together', t(CAR ? 'backCar' : 'back'), together);
+      add('previous', '‹', step(-1), { title: t('previous'), ariaLabel: t('previous') });
+      add('next', '›', step(1), { title: t('next'), ariaLabel: t('next') });
+      add('where', t(solo.placed ? 'onlyPart' : 'where'), () => { $('cutKind').value = 'none'; cut(); solo.place(!solo.placed); refresh(); });
+      if (solo.count > 1) add('allOf', solo.all ? t('oneOf') : `${t('allOf')} (${solo.count})`, () => { solo.showAll(!solo.all); $('cutKind').value = 'none'; cut(); refresh(); });
+    }
+  }
+  card.replaceChildren(close, el('h2', p.name[lang]), row, el('p', p.text[lang]), table);
+  if (held) ($(held) ?? row.firstChild)?.focus();
 }
 // Bottom strip: the four strokes for one cylinder, the firing order for the whole engine.
 function drawCycle() {
@@ -216,7 +280,7 @@ function drawText() {
   drawSound();
   const heading = (p) => (CAR && p === PARTS[0] ? 'groupCar' : CAR && p.id === PARTS.find((q) => !engine.own.includes(q.id)).id ? 'groupEngine' : null);
   $('list').replaceChildren(...PARTS.flatMap((p) => {
-    const b = el('button', p.name[lang], { onclick: () => select(state.selected === p.id ? null : p.id) });
+    const b = el('button', p.name[lang], { onclick: () => select(state.selected === p.id && !solo?.on ? null : p.id) });
     b.dataset.id = p.id;
     b.setAttribute('aria-pressed', state.selected === p.id);
     return heading(p) ? [el('h3', t(heading(p))), b] : [b];
@@ -335,14 +399,15 @@ function cut() {
   $('cutAt').hidden = !c;
   if (!section) return;
   if (!c) { section.set(null); return; }
-  const n = new THREE.Vector3(...c.normal), d = c.from + (c.to - c.from) * Number($('cutAt').value);
+  const { from, to } = solo?.on ? solo.range(c.normal) : c;
+  const n = new THREE.Vector3(...c.normal), d = from + (to - from) * Number($('cutAt').value);
   // d is measured towards the removed side.
   const p = n.clone().multiplyScalar(-d * SCALE).add(engine.root.position);
   section.set(n, -n.dot(p));
 }
 $('cutKind').onchange = () => {
   const c = CUTS[$('cutKind').value];
-  if (c) {
+  if (c && solo?.on) { $('cutAt').value = 0.5; solo.face(c.normal); } else if (c) {
     $('cutAt').value = (c.start - c.from) / (c.to - c.from);
     if (!query.has('view')) lookAt(VIEWS[c.view]);
   }
@@ -357,7 +422,7 @@ if (section && CUTS[query.get('cut')]) {
 cut();
 
 addEventListener('keydown', (e) => {
-  if (e.code === 'Escape') select(null);
+  if (e.code === 'Escape') { if (solo?.on) together(); else select(null); }
   if (e.code === 'Space' && !e.target.closest('button,input,select')) { e.preventDefault(); toggle(); }
   if (e.target.closest('input,select')) return;
   const turn = { ArrowRight: 2, ArrowLeft: -2 }[e.code];
@@ -368,7 +433,7 @@ addEventListener('keydown', (e) => {
 export async function exportGlb() {
   const { GLTFExporter } = await import('three/addons/exporters/GLTFExporter.js');
   const was = state.selected;
-  select(null);
+  state.selected = null; mark(); // plain materials
   engine.setExplode(0); engine.pose(state.deg, drive());
   // glTF knows the plain materials, not the WebGPU ones.
   const swapped = [];
@@ -382,7 +447,7 @@ export async function exportGlb() {
   copy.position.set(0, 0, 0);
   copy.scale.setScalar(0.001);
   const out = await new GLTFExporter().parseAsync(copy, { binary: true, onlyVisible: false });
-  if (was) select(was);
+  state.selected = was; mark();
   return out;
 }
 $('export').onclick = async () => {
@@ -433,7 +498,7 @@ ray.layers.enableAll();
 let down = null;
 $('view').addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
 $('view').addEventListener('pointerup', (e) => {
-  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return;
+  if (solo?.on || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return;
   ray.setFromCamera(new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2), camera);
   const hit = ray.intersectObject(engine.root, true).find((h) => {
     if (section?.active() && section.plane.distanceToPoint(h.point) < 0) return false;
@@ -442,6 +507,7 @@ $('view').addEventListener('pointerup', (e) => {
   });
   let o = hit?.object;
   while (o && !o.userData.part) o = o.parent;
+  clicked = o ?? null;
   select(o?.userData.part ?? null);
 });
 
@@ -480,8 +546,9 @@ renderer.setAnimationLoop((now) => {
   const dt = Math.min(clock.getDelta(), 0.1);
   if (state.playing) { const on = dt * cyclesPerSecond() * 720; state.deg = K.wrap(state.deg + on); state.total += on; }
   for (const k of Object.keys(eased)) { eased[k] += (state[k] - eased[k]) * Math.min(1, dt * 9); if (Math.abs(state[k] - eased[k]) < 1e-3) eased[k] = state[k]; }
-  shown += (state.explode - shown) * Math.min(1, dt * 7);
-  if (Math.abs(state.explode - shown) < 1e-4) shown = state.explode;
+  const apart = solo?.on ? 0 : state.explode;
+  shown += (apart - shown) * Math.min(1, dt * 7);
+  if (Math.abs(apart - shown) < 1e-4) shown = apart;
   if (shown !== pulled) pullBack(shown);
   const pose = `${state.deg} ${shown} ${state.gear} ${eased.steer} ${eased.travel} ${eased.straight}`, posed = pose !== drawn;
   const turned = controls.update();
@@ -493,17 +560,17 @@ renderer.setAnimationLoop((now) => {
   engine.setExplode(shown);
   // Closed metal hides the burn, so it shines through. Above three firings a second it softens instead of flickering.
   const firings = state.playing ? cyclesPerSecond() * (WHOLE ? 6 : 1) : 0;
-  engine.setFlame({ shown: $('flame').checked, gain: Math.min(1, 3 / Math.max(firings, 1e-3)), size: CAR ? SCALE / 0.006 : 1, through: WHOLE && $('housing').checked && !section.active() && !(CAR && $('bodywork').checked), clear });
+  engine.setFlame({ shown: $('flame').checked && !solo?.on, gain: Math.min(1, 3 / Math.max(firings, 1e-3)), size: CAR ? SCALE / 0.006 : 1, through: WHOLE && $('housing').checked && !section.active() && !(CAR && $('bodywork').checked), clear });
   engine.pose(state.deg, drive());
   scene.updateMatrixWorld();
   section?.update();
   // Turning the camera does not move a shadow.
-  const together = shown === 0 && !section?.active(), closed = $('housing').checked && (together || (CAR && !section.active()));
-  const covered = CAR && together && closed && $('bodywork').checked, lit = section ? skipHidden(closed, covered) : false;
+  const whole = shown === 0 && !section?.active() && !solo?.on, closed = $('housing').checked && (whole || (CAR && !section.active()));
+  const covered = CAR && whole && closed && $('bodywork').checked, lit = section && !solo?.on ? skipHidden(closed, covered) : false;
   // With the car closed the lamp sees nothing of the engine, and turning wheels keep their outline.
   const outline = covered ? pose.slice(pose.indexOf(' ')) : pose;
   // A shadow one picture late does not show while the engine merely runs.
-  if (hall) {
+  if (hall && !solo?.on) {
     studio.floor.position.y = -2.4 * shown; // room for what comes off downwards
     const looks = `${covered ? outline : pose.slice(pose.indexOf(' '))} ${section.active() ? section.plane.constant + section.plane.normal.x : ''} ${$('bodywork').checked} ${$('housing').checked}`;
     if (looks !== mirrored) { mirrored = looks; hall.touch(); }
@@ -513,8 +580,17 @@ renderer.setAnimationLoop((now) => {
   order();
   drawLive(now);
   studio.render();
+  solo?.outline();
   if (++frames && now - since > 1000) { window.__apex.fps = (frames * 1000) / (now - since); frames = 0; since = now; }
   // The new view needs a few pictures before its reflections settle. The engine starts when the lights go out.
   if (first++ === (gpu ? 12 : 1)) loading.out().then(() => { state.playing = startPlaying; drawText(); window.__apex.ready = true; });
 });
-window.__apex = { THREE, section, sound, MODEL, engine, studio, state, exportGlb, core: K, inside: [...INSIDE, ...BURIED], wake, ready: false, fps: 0 };
+// ?part=rod&solo=1 opens a part alone, &all=1 every piece of it, &place=1 with the rest around it, &cut= cut open.
+if (query.get('solo') === '1' && state.selected && solo) {
+  alone();
+  if (query.get('all') === '1' && solo.count > 1) solo.showAll(true);
+  if (query.get('place') === '1') solo.place(true);
+  else if (section && CUTS[query.get('cut')]) { $('cutKind').value = query.get('cut'); $('cutKind').onchange(); if (query.has('at')) { const { from, to } = solo.range(CUTS[query.get('cut')].normal); $('cutAt').value = (Number(query.get('at')) - from) / (to - from); cut(); } }
+  refresh();
+}
+window.__apex = { solo, alone, THREE, section, sound, MODEL, engine, studio, state, exportGlb, core: K, inside: [...INSIDE, ...BURIED], wake, ready: false, fps: 0 };

@@ -2,6 +2,7 @@
 // drawn into the stencil buffer, then a cap in that part's own material is painted where it is solid.
 import * as THREE from 'three';
 import { MATERIALS as M, cutFace, setClipping } from './materials.js';
+import { SOLO } from './solo.js';
 
 // Counts back faces up and front faces down in one go. three.js gives both faces the same operation, so each renderer's
 // studio turns "increment and wrap" into that pair (see countFaces); nothing else in the app uses it.
@@ -33,16 +34,16 @@ export function createSection(root, unit, gpu = null) {
   const make = (c) => {
     const solid = new THREE.Mesh(c.mesh.geometry, count);
     solid.renderOrder = c.order; solid.raycast = () => {};
-    solid.userData.aid = true;
+    solid.userData.aid = true; solid.layers.enable(SOLO);
     c.mesh.add(solid);
     solid.updateWorldMatrix(false, false);
     const own = c.mesh.userData.metal ?? c.mesh.userData.own ?? c.mesh.material;
     const cap = new THREE.Mesh(quad, gpu ? gpu.toNode(cutFace(own)) : cutFace(own));
-    cap.renderOrder = c.order + 1; cap.raycast = () => {};
+    cap.renderOrder = c.order + 1; cap.raycast = () => {}; cap.layers.enable(SOLO);
     holder.add(cap);
     c.made = [solid, cap];
   };
-  let active = false;
+  let active = false, only = null;
   const facingZ = new THREE.Vector3(0, 0, 1), toPlane = new THREE.Matrix4(), at = new THREE.Matrix4();
   const corner = Array.from({ length: 8 }, () => new THREE.Vector3());
   const EDGES = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
@@ -83,7 +84,7 @@ export function createSection(root, unit, gpu = null) {
       let layer = 0;
       if (active) { holder.updateWorldMatrix(true, false); toPlane.copy(holder.matrixWorld).invert(); }
       for (const c of caps) {
-        let seen = active;
+        let seen = active && (!only || only.has(c.mesh));
         for (let o = c.mesh.parent; seen && o; o = o.parent) if (!o.visible) seen = false;
         const cut = seen ? slice(c) : null, on = Boolean(cut);
         c.mesh.visible = cut !== false; // nothing of it is left to draw
@@ -100,6 +101,8 @@ export function createSection(root, unit, gpu = null) {
       }
       if (active) holder.updateMatrixWorld();
     },
+    /** Cut faces only for these meshes, while a part stands alone; null: for all. */
+    only(set) { only = set; },
     active: () => active,
     crossed: () => caps.filter((c) => c.on).length,
   };

@@ -131,6 +131,49 @@ for (const q of ['?model=v6&deg=60&lang=en&clean=1', '?model=v6&deg=60&lang=en&c
   assert.ok(changed > 800, `flame visible in ${q}`);
 }
 
+// One part alone, in every model: nothing else is drawn, it keeps moving, it can be cut, and the way back leaves everything as it was.
+const COUNT = { cylinder: { piston: 1, intakeValves: 2, rod: 1 }, v6: { piston: 6, intakeValves: 12, gearTrain: 1, exhaustHeaders: 1, camshafts: 4 }, unit: { rod: 6, radiators: 2, batteryCase: 1 }, car: { tyres: 4, brakes: 4, sidepods: 2, nose: 1, gears: 1, turboShaft: 1 } };
+for (const [model, parts] of Object.entries(COUNT)) {
+  await open(`?model=${model}&deg=60&lang=en${model === 'car' ? '&body=0' : ''}`);
+  const still = () => page.evaluate(() => { const { studio, engine, solo, section } = window.__apex, c = studio.camera, k = studio.key; const masks = []; engine.root.traverse((o) => { if (o.isMesh && !o.userData.aid) masks.push(`${o.layers.mask}${o.parent.visible ? '' : 'x'}`); }); return { at: [...c.position.toArray(), ...studio.controls.target.toArray(), ...k.position.toArray(), k.angle, studio.scene.environmentIntensity].map((v) => +v.toFixed(3)), camera: c.layers.mask, masks: masks.join(), on: solo.on, cut: Boolean(section?.active()) }; });
+  if (model !== 'cylinder') { await page.selectOption('#cutKind', 'middle'); await page.waitForTimeout(500); }
+  const was = await still(), first = Object.keys(parts)[0];
+  await page.click(`#list button[data-id=${first}]`); await page.click('#alone');
+  assert.ok(await page.isHidden('#explode'), 'controls for the whole model are away');
+  for (const [id, count] of Object.entries(parts)) {
+    await page.click(`#list button[data-id=${id}]`); await page.waitForTimeout(250);
+    const r = await page.evaluate(() => {
+      const { solo, studio, engine, THREE } = window.__apex, cam = studio.camera, v = new THREE.Vector3(), b = new THREE.Box2(); let strangers = 0;
+      engine.root.traverse((o) => { if (o.isMesh && !solo.has(o) && !o.userData.aid && o.layers.test(cam.layers)) strangers++; });
+      for (const m of solo.meshes()) { const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i += 7) b.expandByPoint(v.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld).project(cam)); }
+      return { id: solo.id, count: solo.count, strangers, box: [b.min.x, b.max.x, b.min.y, b.max.y] };
+    });
+    assert.deepEqual([r.id, r.count, r.strangers], [id, count, 0], `${model} ${id} alone`);
+    assert.ok(r.box[0] > -0.9 && r.box[1] < 0.6 && r.box[2] > -0.75 && r.box[3] < 0.92, `${model} ${id} fits the free part of the window: ${r.box}`);
+    assert.equal(await page.locator('#allOf').count(), count > 1 ? 1 : 0);
+  }
+  if (model !== 'cylinder') {
+    for (const kind of ['middle', model === 'car' ? 'through' : 'across']) { await page.selectOption('#cutKind', kind); await page.waitForTimeout(400); const n = await page.evaluate(() => window.__apex.section.crossed()); assert.ok(n > 0, `${model} ${kind} cuts the part alone`); }
+    await page.selectOption('#cutKind', 'none');
+  }
+  await page.click('#where'); await page.waitForTimeout(300);
+  assert.ok(await page.isHidden('#cut') && await page.evaluate(() => window.__apex.solo.placed), 'shown in its place');
+  await page.click('#where'); await page.click('#next');
+  assert.notEqual(await page.evaluate(() => window.__apex.solo.id), Object.keys(parts).at(-1), 'next part');
+  await page.click('#previous');
+  assert.equal(await page.evaluate(() => window.__apex.solo.id), Object.keys(parts).at(-1), 'previous part');
+  await page.keyboard.press('Escape'); await page.waitForTimeout(500);
+  assert.deepEqual(await still(), was, `${model}: everything is back`);
+  assert.ok(!(await page.isHidden('#card')), 'the card stays');
+  await page.keyboard.press('Escape'); assert.ok(await page.isHidden('#card'));
+}
+await open('?model=v6&deg=60&part=piston&solo=1&all=1&lang=tr');
+assert.equal(await page.textContent('#allOf'), 'Birini göster');
+await page.click('#allOf'); assert.equal(await page.textContent('#allOf'), 'Hepsini göster (6)');
+const height = () => page.evaluate(() => window.__apex.solo.meshes()[0].getWorldPosition(new window.__apex.THREE.Vector3()).y);
+const y = await height(); await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight'); await page.waitForTimeout(300);
+assert.notEqual(await height(), y, 'a part alone still moves with the crank');
+
 for (const [model, low, high] of [['cylinder', 0.35, 0.45], ['v6', 0.42, 0.52], ['unit', 0.45, 0.57], ['car', 0.95, 1.2]]) {
   await open(`?model=${model}&deg=60&lang=en${model === 'cylinder' ? '' : '' + (model === 'car' ? '&cut=middle' : '&cut=across')}`);
   const glb = await page.evaluate(async () => {
@@ -150,7 +193,7 @@ for (const [model, low, high] of [['cylinder', 0.35, 0.45], ['v6', 0.42, 0.52], 
 
 for (const [w, h] of [[1280, 720], [1920, 1080]]) {
   await page.setViewportSize({ width: w, height: h });
-  for (const q of ['?model=car', '?model=car&cut=middle', '?model=car&body=0', '?model=unit', '?model=unit&cut=across', '?model=unit&cut=middle', '?model=v6', '?model=v6&cut=bank', '?model=v6&view=turbo&cut=middle', '?model=v6&explode=1', '?model=cylinder']) {
+  for (const q of ['?model=car', '?model=car&cut=middle', '?model=car&body=0', '?model=car&part=gears&solo=1', '?model=car&part=gears&solo=1&place=1', '?model=unit', '?model=unit&cut=across', '?model=unit&cut=middle', '?model=v6', '?model=v6&cut=bank', '?model=v6&view=turbo&cut=middle', '?model=v6&explode=1', '?model=cylinder']) {
     await open(q);
     await page.waitForTimeout(5000);
     const r = await page.evaluate(() => ({ fps: Math.round(window.__apex.fps), calls: window.__apex.studio.renderer.info.render.calls }));

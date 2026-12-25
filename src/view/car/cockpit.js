@@ -61,13 +61,27 @@ export function* cockpitSteps({ part, add }) {
 
   // Two pedals only: accelerator on one side, brake on the other. Gears change by hand.
   const ped = part('pedals', vec(0, 0, 640));
+  const wall = (x0, x1, outline) => solid([x0, x1].map((x) => outline.map(([y, z]) => [x, y, z])), { free: true });
   for (const k of [1, -1]) {
-    const pad = curve([[0, 0], [10, 40], [6, 96], [-6, 150], [-16, 182]], 20);
-    add(ped, solid(pad.map(([x, z], i) => { const h = k > 0 ? 30 : 38, e = i < 2 || i > 18 ? 0.8 : 1; return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([p, q]) => [272 + x + q * 2.5, k * 74 + p * h * e, 268 + z]); })), M.carbon, 'pedal');
-    add(ped, merge([rod([262, k * 74, 292], [150, k * 74, 330], 9), rod([276, k * 74 - 34, 266], [276, k * 74 + 34, 266], 8), rod([264, k * 74, 380], [160, k * 74, 420], 7)]), M.titanium, 'pedalRod');
+    const y0 = k * 74, wide = k > 0 ? 38 : 30, foot = curve([[0, 0], [10, 40], [6, 96], [-6, 150], [-16, 182]], 48);
+    // The foot plate: rounded at both ends, with ribs across against slipping, on a stiff lever.
+    add(ped, solid(foot.map(([x, z], i) => { const u = Math.min(i, 48 - i) / 9, h = wide * (u < 1 ? 0.62 + 0.38 * Math.sqrt(1 - (1 - u) ** 2) : 1); return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([p, q]) => [272 + x + q * 2.5, y0 + p * h, 268 + z]); })), M.carbon, 'pedal');
+    add(ped, merge(range(6, (u) => { const [x, z] = foot[Math.round(16 + 27 * u)]; return rod([275 + x, y0 - wide * 0.8, 268 + z], [275 + x, y0 + wide * 0.8, 268 + z], 1.6, 10); })), M.rubber, 'pedalGrip');
+    add(ped, merge([solid(foot.slice(0, 40).map(([x, z], i) => { const deep = 17 * (1 - i / 52); return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([p, q]) => [270 + x - deep / 2 + q * deep / 2, y0 + p * 4, 268 + z]); })),
+      ...[1, -1].map((q) => wall(262, 290, [[y0 + q * 25 - 4, 252], [y0 + q * 25 + 4, 252], [y0 + q * 25 + 4, 278], [y0 + q * 25 - 4, 278]]))]), M.billet, 'pedalLever');
+    add(ped, merge([rod([276, y0 - 34, 268], [276, y0 + 34, 268], 6, 28), ...[1, -1].map((q) => rod([276, y0 + q * 34, 268], [276, y0 + q * 38, 268], 9, 6))]), M.titanium, 'pedalAxle');
   }
-  add(ped, merge([rod([150, 50, 330], [36, 50, 340], 17), rod([150, 98, 330], [36, 98, 340], 17), rod([92, 50, 346], [92, 50, 400], 13), rod([92, 98, 346], [92, 98, 400], 13)]), M.billet, 'masterCylinders');
-  add(ped, deck({ x: [140, 300], inner: () => -118, outer: () => 118, base: () => 250, top: (x) => 260 + (300 - x) * 0.1, n: 6, m: 4 }), M.carbon, 'pedalBase');
+  // Brake: the pedal pushes a bar that shares its force between two cylinders, one for the front and one for the rear.
+  // Accelerator: a spring brings the pedal back. A sensor on each tells the control unit how far it is pressed.
+  add(ped, merge([wall(134, 142, [[24, 254], [124, 254], [124, 352], [92, 362], [84, 436], [64, 436], [56, 362], [24, 352]]), wall(134, 142, [[-112, 254], [-36, 254], [-52, 352], [-64, 436], [-84, 436], [-96, 352]])]), M.billet, 'pedalBracket');
+  add(ped, merge([rod([270, 74, 330], [168, 74, 330], 6, 28), rod([164, 40, 330], [164, 108, 330], 6, 28), ...[50, 98].flatMap((y) => [rod([164, y, 330], [140, y, 330], 5, 24), rod([164, y - 6, 330], [164, y + 6, 330], 10, 28)]), rod([164, 66, 330], [164, 82, 330], 11, 28),
+    rod([266, -74, 336], [200, -74, 334], 4.5, 24), ...[74, -74].map((y) => rod([266, y, 404], [184, y, 420], 3, 20))]), M.titanium, 'pedalRod');
+  add(ped, merge([...[74, -74].map((y) => rod([194, y, 418], [142, y, 428], 7, 28)), rod([208, -74, 334], [142, -74, 332], 9, 32)]), M.cover, 'pedalSensors');
+  add(ped, bend(range(200, (u) => [152 + 100 * u, -74 + 14 * Math.cos(u * 12 * Math.PI), 333 + 14 * Math.sin(u * 12 * Math.PI)]), 1.7, { n: 320, seg: 8 }), M.orange, 'pedalSpring');
+  add(ped, merge([50, 98].flatMap((y) => [rod([142, y, 330], [36, y, 340], 15), rod([134, y, 331], [122, y, 332], 20, 6), rod([48, y, 339], [36, y, 340], 17), rod([92, y, 342], [92, y, 360], 10)])), M.billet, 'masterCylinders');
+  add(ped, merge([50, 98].map((y) => rod([92, y, 358], [92, y, 392], 14))), M.ceramic, 'brakeFluid');
+  add(ped, merge([50, 98].map((y) => rod([92, y, 392], [92, y, 401], 15.5, 12))), M.rubber, 'brakeFluidCaps');
+  add(ped, deck({ x: [130, 300], inner: () => -118, outer: () => 118, base: () => 250, top: (x) => 256 + (300 - x) * 0.03, n: 6, m: 4 }), M.carbon, 'pedalBase');
 
   // Headrest: one removable piece around the back and both sides of the helmet.
   const head = part('headrest', vec(0, 0, 760)), bow = curve([[1366, 214, 0], [1440, 216, 0], [1530, 214, 0], [1604, 206, 0], [1650, 160, 0], [1660, 84, 0], [1660, 0, 0]], 40);
@@ -85,7 +99,7 @@ export function* cockpitSteps({ part, add }) {
   add(fuel, merge([rod([2052, 262, 250], [2078, 262, 250], 15), rod([2068, 262, 250], [2075, 262, 250], 19)]), M.fitting, 'fuelCoupling');
   return { pose: ({ steer = 0 }) => { turn.rotation.z = (steer / STEER.wheels) * STEER.hand * RAD; } };
 }
-const rod = (a, b, r) => { const p = new THREE.Vector3(...place(a)), q = new THREE.Vector3(...place(b)), l = p.distanceTo(q); return aim(new THREE.CylinderGeometry(r, r, l, 28).translate(0, l / 2, 0), p.toArray(), q.sub(p).toArray()); };
+const rod = (a, b, r, seg = 28) => { const p = new THREE.Vector3(...place(a)), q = new THREE.Vector3(...place(b)), l = p.distanceTo(q); return aim(new THREE.CylinderGeometry(r, r, l, seg).translate(0, l / 2, 0), p.toArray(), q.sub(p).toArray()); };
 /** Round tube through points given in a part's own frame. */
 function tubeAt(pts, r) {
   const back = (v) => [CAR.XPU + 200 - v.z, v.x, v.y + 90];

@@ -17,6 +17,8 @@ button:hover{border-color:#ffffff55}
 #card{position:fixed;right:24px;top:72px;width:300px;max-height:calc(100% - 260px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px}
 #card h2{margin:0 0 6px;font-size:17px;font-weight:600;padding-right:24px}
 #card p{margin:0 0 12px;color:#cfccc6}
+#card .alone{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}#card .alone:empty{display:none}#card .alone button{background:#ffffff14}#alone,#together{background:var(--hot)!important;border-color:var(--hot);color:#17100c;font-weight:600}
+body.solo [data-whole],body.placed [data-part]{display:none}
 #card .close{position:absolute;right:10px;top:10px;padding:0 8px;background:none;border:0;font-size:18px}
 #card table{width:100%;border-collapse:collapse}
 #card td{padding:6px 0;border-top:1px solid var(--line);vertical-align:top}

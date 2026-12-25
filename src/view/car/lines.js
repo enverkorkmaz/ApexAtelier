@@ -24,6 +24,17 @@ const box = ([x0, y0, z0], [x1, y1, z1], c = 3) => {
   const at = place([(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2]);
   return new THREE.ExtrudeGeometry(s, { depth: d - 2 * c, bevelEnabled: true, bevelSize: 0, bevelThickness: c, bevelOffset: 0, bevelSegments: 1 }).translate(0, 0, -d / 2 + c).translate(...at);
 };
+/** Mounting tab at `at` on a box's edge: `up` is the way its screw points, and it sticks out along axis `k` (1: Y, 2: Z). */
+const ear = (at, up, out, k) => {
+  const to = (d, u) => at.map((c, i) => c + (i === k ? out * d : 0) + up[i] * u), a = to(-3, 0), b = to(9, 3);
+  const lo = a.map((c, i) => Math.min(c, b[i]) - (i === 0 ? 7 : 0)), hi = a.map((c, i) => Math.max(c, b[i]) + (i === 0 ? 7 : 0));
+  return merge([box(lo, hi, 0.8), rod(to(9, 0), to(9, 3), 7, 28), rod(to(9, 3), to(9, 7), 4.2, 6)]);
+};
+/** Round plug on the line from a to b: a collar at the box, a ribbed ring to turn, and the shell the cables leave by. */
+const plug = (a, b, r) => {
+  const p = (t) => a.map((c, i) => c + (b[i] - c) * t);
+  return merge([rod(p(0), p(0.16), r * 1.18, 6), rod(p(0.16), p(0.3), r * 0.86, 32), ...range(3, (u) => rod(p(0.3 + u * 0.24), p(0.4 + u * 0.24), r, 32)), rod(p(0.3), p(0.64), r * 0.93, 32), rod(p(0.64), p(1), r * 0.74, 32)]);
+};
 /** Inner face of the survival cell's side wall. */
 const side = table(CELL.map(({ x, p }) => [x, p[4][0]])), wall = (x, gap = 14) => side(x) - 7 - gap;
 
@@ -90,10 +101,14 @@ export function* lineSteps({ part, add }, { corners }) {
   const units = part('controlUnit', vec(-60, 420, 260));
   add(units, box([1396, 346, 326], [1566, 384, 482], 4), M.billet, 'controlUnit');
   add(units, merge(range(7, (u) => box([1410 + 142 * u - 3, 383, 340], [1410 + 142 * u + 3, 389, 468], 1))), M.billet, 'controlUnitRibs');
-  add(units, merge([[1420, 0], [1470, 1], [1520, 2]].map(([x]) => rod([x + 8, 365, 481], [x + 8, 365, 500], 15, 32))), M.fitting, 'controlUnitPlugs');
+  add(units, merge([[1420, 0], [1470, 1], [1520, 2]].map(([x]) => plug([x + 8, 365, 481], [x + 8, 365, 500], 15))), M.fitting, 'controlUnitPlugs');
+  add(units, merge([1412, 1550].flatMap((x) => [336, 472].map((z) => ear([x, 346, z], [0, -1, 0], z < 400 ? -1 : 1, 2)))), M.billet, 'controlUnitEars');
   const box2 = part('dataRecorder', vec(-60, 0, 560));
   add(box2, box([648, -38, 217], [778, 38, 249], 4), M.orange, 'dataRecorder');
-  add(box2, merge([rod([648, 18, 233], [632, 18, 233], 10, 28), rod([648, -18, 233], [632, -18, 233], 10, 28)]), M.fitting, 'dataRecorderPlugs');
+  add(box2, merge([box([649, -41, 238], [781, 41, 241], 1), box([664, -30, 248], [762, 30, 251.5], 1)]), M.orange, 'dataRecorderLid');
+  add(box2, merge([654, 772].flatMap((x) => [1, -1].map((k) => ear([x, k * 38, 219], [0, 0, 1], k, 1)))), M.billet, 'dataRecorderEars');
+  add(box2, merge([654, 713, 772].flatMap((x) => [34, -34].map((y) => rod([x, y, 248], [x, y, 251.5], 3, 6)))), M.titanium, 'dataRecorderScrews');
+  add(box2, merge([18, -18].map((y) => plug([648, y, 233], [632, y, 233], 10))), M.fitting, 'dataRecorderPlugs');
 
   const wiring = part('carWiring', none), big = [], thin = [], plugs = [], clips = [], f = start.front.cable, b = start.rear.cable;
   // Trunk: from the control unit into the cell and forward along its wall, and back past the engine to the gearbox.

@@ -46,6 +46,12 @@ Her yanda üç soğutucu var: arkadaki turbonun sıcak havası, ortadaki motorun
 
 Bir parçaya tıklayınca Türkçe veya İngilizce kartı açılır. Her sayının yanında kaynağı yazar.
 
+Karttaki **Tek başına göster** düğmesi geri kalan her şeyi kaldırır; o parçayı çevirir, çalıştırır, kesersin. İki ok düğmesiyle bütün parçaları sırayla gezersin. **Yerini göster** arabanın kalanını parçanın çevresine soluk çizer.
+
+| Direksiyon tek başına | Dişlilerin yeri |
+|---|---|
+| ![Direksiyon tek başına](docs/alone.jpg) | ![Soluk araba çizgileri içinde dişliler](docs/place.jpg) |
+
 | Turbo ve egzoz | Yakından tek silindir |
 |---|---|
 | ![Turbo, egzoz borusu ve wastegate valfleri](docs/turbo.jpg) | ![Ateşleme anında tek silindir](docs/cylinder.jpg) |

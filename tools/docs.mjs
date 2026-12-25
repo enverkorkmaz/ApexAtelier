@@ -12,6 +12,8 @@ for (const [name, query, clip] of [
   ['car-parts', '?deg=60&clean=1&explode=1', all],
   ['gearbox', '?deg=60&clean=1&body=0&housing=0&flame=0&view=gearbox', all],
   ['cockpit', '?deg=60&clean=1&view=cockpit', all],
+  ['alone', '?deg=60&clean=1&part=steeringWheel&solo=1', { x: 200, y: 50, width: 1200, height: 800 }],
+  ['place', '?deg=60&clean=1&part=gears&solo=1&place=1', { x: 200, y: 50, width: 1200, height: 800 }],
   ['engine', '?model=unit&deg=60&clean=1&view=hero', { x: 0, y: 70, width: 1480, height: 780 }],
   ['cooling', '?model=unit&deg=60&clean=1&view=cooling', { x: 60, y: 20, width: 1440, height: 830 }],
   ['section', '?model=v6&deg=70&clean=1&cut=across', { x: 0, y: 30, width: 1600, height: 840 }],

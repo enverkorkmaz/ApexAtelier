@@ -46,6 +46,12 @@ Three coolers on each side: the rear one for the turbo's hot air, the middle one
 
 Click any part for a card in English or Turkish. Every number says where it comes from.
 
+**Show it alone** on the card clears everything else away, so you can turn, run and cut that one part. Two arrow buttons go through all the parts, and **Where it sits** draws the rest faintly around it.
+
+| The steering wheel alone | Where the gears sit |
+|---|---|
+| ![The steering wheel by itself](docs/alone.jpg) | ![The gears inside a faint outline of the car](docs/place.jpg) |
+
 | Turbo and exhaust | One cylinder up close |
 |---|---|
 | ![Turbocharger, tailpipe and wastegates](docs/turbo.jpg) | ![One cylinder at the moment of ignition](docs/cylinder.jpg) |
@@ -131,7 +137,7 @@ A paused engine is not drawn again until something changes, so it leaves the gra
     node tools/docs.mjs       # retakes the pictures on this page
     node tools/look.mjs hero "?deg=60&view=hero"   # saves shots/hero.png
 
-`?model=` is car (the default), unit (the power unit), v6 (the engine alone) or cylinder. `?deg=` freezes the crank. `?cut=` is across, bank or middle, and through, middle or level for the car, with `?at=` in mm. `?view=` accepts hero, front, rear, side, top, nose, cockpit, pod, engine, gearbox, differential, wheel, brakeLines, rearBrakes and tail for the car, hero, front, rear, side, top, turbo, header, gears and bank for the V6, hero, front, rear, side, top, battery, motor and cooling for the whole power unit, and hero, front, crown, train, crank and chamber for the cylinder. For the car, `?gear=` is 1 to 8, `?steer=` is in degrees, `?travel=` in mm, `?straight=1` lays the wings flat and `?body=0` takes the bodywork off. `?explode=1`, `?part=rod`, `?housing=0`, `?cooling=0` and `?clean=1` also work.
+`?model=` is car (the default), unit (the power unit), v6 (the engine alone) or cylinder. `?deg=` freezes the crank. `?cut=` is across, bank or middle, and through, middle or level for the car, with `?at=` in mm. `?view=` accepts hero, front, rear, side, top, nose, cockpit, pod, engine, gearbox, differential, wheel, brakeLines, rearBrakes and tail for the car, hero, front, rear, side, top, turbo, header, gears and bank for the V6, hero, front, rear, side, top, battery, motor and cooling for the whole power unit, and hero, front, crown, train, crank and chamber for the cylinder. For the car, `?gear=` is 1 to 8, `?steer=` is in degrees, `?travel=` in mm, `?straight=1` lays the wings flat and `?body=0` takes the bodywork off. `?explode=1`, `?part=rod`, `?housing=0`, `?cooling=0` and `?clean=1` also work. `?part=rod&solo=1` shows a part alone, with `&all=1` for every piece of it, `&place=1` for its place, or `&cut=` for a section.
 
 An [Ancalimon AI Lab](https://github.com/enverkorkmaz/AncalimonAILab) project, under the [MIT License](LICENSE). Not affiliated with Formula 1, the FIA or any team.
 
