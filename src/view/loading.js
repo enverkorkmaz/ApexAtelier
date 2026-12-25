@@ -13,6 +13,7 @@ const STEPS = {
   windings: ['Bending the copper windings', 'Bakır sargılar bükülüyor', 1],
   battery: ['Laying up the battery case', 'Batarya kutusu hazırlanıyor', 2],
   cells: ['Stacking 216 cells', '216 hücre diziliyor', 2],
+  cooling: ['Brazing the radiators', 'Radyatörler lehimleniyor', 2],
   turbo: ['Spinning up the turbo', 'Turbo döndürülüyor', 3],
   bolts: ['Tightening the bolts', 'Cıvatalar sıkılıyor', 11],
   polish: ['Polishing the metal', 'Metaller parlatılıyor', 12],

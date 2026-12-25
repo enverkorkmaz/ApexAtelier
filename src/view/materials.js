@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 
 // Finest detail per finish, cycles per mm. Detail fades out before a pixel can no longer resolve it.
-const FINEST = [4, 3.7, 7, 9, 5, 3, 0.35, 4, 0.2, 0.2];
+const FINEST = [4, 3.7, 7, 9, 5, 3, 0.35, 4, 0.2, 0.2, 0.6];
 const NOISE = /* glsl */ `
 varying vec3 vObj;
 float h31(vec3 p){ p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
@@ -29,6 +29,8 @@ float detail(vec3 p){
 #elif FINISH == 9
   vec2 w = vec2(p.x + p.y, p.z)/5.; float k = mod(floor(w.x)+floor(w.y), 4.); // carbon with wide tows
   return k < 2. ? .55+.45*sin(fract(w.x)*3.1416) : .4*sin(fract(w.y)*3.1416);
+#elif FINISH == 10
+  return smoothstep(.45, .8, abs(fract(p.x/1.7) - .5)*2.);        // edges of a cooler's fins, dark air between them
 #elif FINISH == 8
   return vnoise(p*.16)*.7 + vnoise(p*.4)*.3;                      // creases in hand-fitted foil
 #else
@@ -73,6 +75,8 @@ function metal({ color, rough, metalness = 1, finish = 0, bump = 0.05, grime = 0
         diffuseColor.rgb *= .55 + .9*d0*keep; roughnessFactor += (.5-d0)*.25*keep;
 #elif FINISH == 9
         diffuseColor.rgb *= 1. + 1.25*(d0-.5)*keep; roughnessFactor += (.5-d0)*.3*keep;
+#elif FINISH == 10
+        diffuseColor.rgb *= mix(.36, .07 + .9*d0, keep);
 #elif FINISH == 7
         // Nickel alloy does not rust. Heat leaves a dark grey oxide with only a hint of straw and blue.
         float heat = smoothstep(.3, .7, vnoise(vObj*.012 + 3.));
@@ -150,6 +154,8 @@ export const MATERIALS = {
   board: metal({ color: 0x0c3d29, rough: 0.42, metalness: 0.15, finish: 0, bump: 0.006, grime: 0.08 }),
   pouch: metal({ color: 0xaeb2b8, rough: 0.4, metalness: 0.75, finish: 0, bump: 0.03, grime: 0.08 }),
   plastic: metal({ color: 0xcfc6a8, rough: 0.5, metalness: 0, finish: 0, bump: 0.01, grime: 0.06 }),
+  seal: metal({ color: 0xa8231a, rough: 0.6, metalness: 0, finish: 0, bump: 0.02, grime: 0.1 }),
+  fins: metal({ color: 0xa7abaf, rough: 0.42, finish: 10, bump: 0.01, grime: 0.1 }),
   sign: metal({ color: 0xf0b800, rough: 0.45, metalness: 0, finish: 0, bump: 0, grime: 0.02 }),
 };
 
@@ -175,7 +181,7 @@ const CUT_TINT = new Map([
   [MATERIALS.piston, 0x7f8c99], [MATERIALS.pistonCrown, 0x7f8c99], [MATERIALS.titanium, 0xa08a68], [MATERIALS.cam, 0x6f7c8a],
   [MATERIALS.steel, 0x7d8791], [MATERIALS.castIron, 0x5d5f66], [MATERIALS.cover, 0x8d9299], [MATERIALS.frame, 0xc9ccd0], [MATERIALS.foil, 0xc4b48e], [MATERIALS.carbon, 0x33363b],
   [MATERIALS.billet, 0x98a6b3], [MATERIALS.wheelHot, 0x8f9098], [MATERIALS.pin, 0x3c434c],
-  [MATERIALS.laminated, 0x7f8894], [MATERIALS.copper, 0xc07a4c],
+  [MATERIALS.laminated, 0x7f8894], [MATERIALS.copper, 0xc07a4c], [MATERIALS.fins, 0x45494e],
 ]);
 const CAPS = new Map();
 /** Freshly cut face of a material, for section views. */

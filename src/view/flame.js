@@ -96,10 +96,13 @@ export function createFlames(root) {
   light.userData.aid = true;
   root.add(light);
   const list = [], at = new THREE.Vector3();
-  let on = true, gain = 1, through = false, best = 0;
+  let on = true, gain = 1, through = false, clear = () => 1, best = 0;
   return {
-    /** shown: draw it. gain 0..1 calms fast playback. through: glow through closed metal. */
-    set(v) { on = v.shown ?? on; gain = v.gain ?? gain; through = v.through ?? through; },
+    /**
+     * shown: draw it. gain 0..1 calms fast playback. through: glow through closed metal, and
+     * clear(mesh) says how much of it nothing else hides, 0..1.
+     */
+    set(v) { on = v.shown ?? on; gain = v.gain ?? gain; through = v.through ?? through; clear = v.clear ?? clear; },
     begin() { best = 0; light.intensity = 0; },
     add(parent) {
       const mesh = new THREE.Mesh(shape, material.clone());
@@ -116,7 +119,7 @@ export function createFlames(root) {
         u.haze.value = through ? 0 : 0.0018;
         u.fresh.value.setRGB(...FRESH[stroke]);
         u.seed.value = a * 0.035;
-        u.gain.value = gain * (through ? 0.9 : 1);
+        u.gain.value = gain * (through ? 0.9 * clear(mesh) : 1);
         u.through.value = through ? 1 : 0;
         const power = c.burnt * c.heat;
         if (!through && power > best) {

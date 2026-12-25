@@ -83,7 +83,7 @@ for (const q of ['?model=v6&deg=60&lang=en&clean=1', '?model=v6&deg=60&lang=en&c
   assert.ok(changed > 800, `flame visible in ${q}`);
 }
 
-for (const [model, low, high] of [['cylinder', 0.35, 0.45], ['v6', 0.42, 0.52], ['unit', 0.42, 0.54]]) {
+for (const [model, low, high] of [['cylinder', 0.35, 0.45], ['v6', 0.42, 0.52], ['unit', 0.5, 0.57]]) {
   await open(`?model=${model}&deg=60&lang=en${model === 'cylinder' ? '' : '&cut=across'}`);
   const glb = await page.evaluate(async () => {
     const buffer = await window.__apex.exportGlb();

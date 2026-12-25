@@ -105,3 +105,12 @@ outboard (exhaust side) in BOTH banks, so the left bank is a mirror image. Banks
 - `CELLS`, `CELL_COUNT`, `PACK_VOLTS`, `PACK_AMPS`, `FULL_POWER_SECONDS`: all cells in series, full voltage below 1000 V.
 - `CASE`: outline of the battery case, a U around the motor. `inErsVolume([x, y, z])` tests a point against the cross-section of
   RV-PU-ERS (Appendix C2.3) and the chassis face. The front end of that volume is an FIA CAD surface that is not public.
+
+## cooling.js
+- `COOLING_LIMITS` FIA limits for coolers, the relief valve and how far out oil may be
+- `COOLERS` three per side, rear to front: `{ id, length, angle, thick, pitch, tube, wall, tank, from, up, tubes }`. `from` is [y, z] of
+  the lower rear end in the engine frame, `up` the [y, z] direction along the row. Each is flatter than the one behind it.
+- `CORE` `{ centre, half, outer }`: middle and half width of every core across the car, depth of the outer tank
+- `onCooler(id, side, [x, s, n])` -> engine frame; x outboard from the core's middle, s along the row, n towards the engine
+- `tubeArea(cooler)` mm², `faceArea(id)` m² for both sides
+- `OIL_TANK`, `TANK_SHAPE`, `OIL_TANK_LITRES`; `bow` and `narrowing` describe its rounded shape

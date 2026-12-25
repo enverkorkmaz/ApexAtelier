@@ -90,7 +90,10 @@ const stagePieces = (PORT) => {
   return pieces;
 };
 
-export function buildPumps(rig, crank) {
+/** Where the oil leaves each side's pumps when its cooler is fitted beside the engine: x, y, z of the right one. */
+export const OIL_OUT = [286, -17, 100];
+
+export function buildPumps(rig, crank, cooled = false) {
   const { part, add, root } = rig, group = (parent = root) => { const g = new THREE.Group(); parent.add(g); return g; };
   const spinning = [];
 
@@ -194,11 +197,12 @@ export function buildPumps(rig, crank) {
       if (k < 0) list.push(on(S.lid.clone().translate(0, 0, end - 3)));
       add(oil, merge(list), M.billet, 'oilPumps'); add(oil, merge(hoses), M.hose, 'oilHoses'); add(oil, merge(ends), M.fitting);
       add(oil, merge(Array.from({ length: 6 }, (_, i) => on(new THREE.CylinderGeometry(2.4, 2.4, 3.4, 6).rotateX(Math.PI / 2).translate(21 * Math.cos((PORT + 30 + i * 60) * RAD), 21 * Math.sin((PORT + 30 + i * 60) * RAD), end - (k > 0 ? 1.6 : 4.6))))), M.bolt, 'oilBolts');
-      // All pressure ports share one gallery along the top of the stack; from there the oil goes forward to its tank.
+      // All pressure ports share one gallery along the top of the stack; from there the oil goes to its cooler and tank.
       const [gx, gy] = at(-28), gz = FIRST - 9;
-      add(oil, pipe(route([[[gx + k * 12, gy, gz], [k * 176, gy + 2, gz], [k * 206, -20, gz + 8], [k * 214, -14, 96]], [[k * 214, -14, 96], [k * 218, -11, 118], [k * 206, 0, 150], [k * 206, 0, 186]]], 22), { r: 7.6, wall: 1.6, side: [0, 1, 0], seg: 28 }), M.hose, 'oilOut');
+      add(oil, pipe(route([[[gx + k * 12, gy, gz], [k * 176, gy + 2, gz], [k * 206, -20, gz + 8], [k * 214, -14, cooled ? 88 : 96]], cooled ? [[k * 214, -14, 88], [k * 222, -9, 113], [k * 252, -17, 100], [k * 274, -17, 100]] : [[k * 214, -14, 96], [k * 218, -11, 118], [k * 206, 0, 150], [k * 206, 0, 186]]], 22), { r: 7.6, wall: 1.6, side: [0, 1, 0], seg: 28 }), M.hose, 'oilOut');
       add(oil, merge([new THREE.CylinderGeometry(9, 9, 9, 6).rotateZ(Math.PI / 2).translate(gx + k * 11, gy, gz),
-        merge([barZ(8.6, 188, 197, { hole: 6, chamfer: 0.8, seg: 32 }), new THREE.CylinderGeometry(10, 10, 8, 6).rotateX(Math.PI / 2).translate(0, 0, 185)]).translate(k * 206, 0, 0)]), M.fitting);
+        cooled ? new THREE.CylinderGeometry(10, 10, 10, 6).rotateZ(Math.PI / 2).translate(k * 278, OIL_OUT[1], OIL_OUT[2])
+          : merge([barZ(8.6, 188, 197, { hole: 6, chamfer: 0.8, seg: 32 }), new THREE.CylinderGeometry(10, 10, 8, 6).rotateX(Math.PI / 2).translate(0, 0, 185)]).translate(k * 206, 0, 0)]), M.fitting);
 
       // The left stack is shorter; its last stage presses the oil through a filter.
       if (k < 0) {

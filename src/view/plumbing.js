@@ -129,11 +129,11 @@ export function buildPlumbing({ part, add }) {
       const { seat, dir: aimed } = wastegate(k), u = vec(...aimed);
       const tip = [seat[0] + u.x * 68, seat[1] + u.y * 68, seat[2]];
       ends.push(aim(plug(6, 13), tip, u.toArray()));
-      soft.push(tube([[tip[0] + u.x * 12, tip[1] + u.y * 12, tip[2]], [tip[0] + u.x * 26, tip[1] + u.y * 22, tip[2] + 14], ...(k > 0 ? [[k * 214, 40, -350], [k * 226, 90, -290]] : [[k * 214, 300, -330], [k * 236, 262, -262]]), [k * 257, 214, -226], [k * 251, 234, -206], hub], 2.4));
+      soft.push(tube([[tip[0] + u.x * 12, tip[1] + u.y * 12, tip[2]], [tip[0] + u.x * 26, tip[1] + u.y * 22, tip[2] + 14], ...(k > 0 ? [[214, 40, -350], [226, 90, -290], [208, 168, -262], [206, 214, -227], [226, 236, -207]] : [[-206, 306, -330], [-226, 322, -290], [-220, 302, -240], [-227, 268, -212]]), hub], 2.4));
       if (k > 0) {
         const zs = TURBO.compressorRear - TURBO.gap / 2 - 1, a = 24 * RAD, s0 = [TURBO.axis[0] + 28 * Math.cos(a), TURBO.axis[1] + 28 * Math.sin(a), zs], d = [Math.cos(a), Math.sin(a), 0];
         ends.push(aim(merge([cyl(5.2, 0, 14), cyl(7, 13, 18, 6), plug(5.6, 14).translate(0, 18, 0)]), s0, d));
-        soft.push(tube([[s0[0] + 30 * d[0], s0[1] + 30 * d[1], zs], [s0[0] + 46 * d[0], s0[1] + 44 * d[1], zs + 6], [130, 232, zs + 3], [196, 240, -258], [240, 238, -222], hub], 2.4));
+        soft.push(tube([[s0[0] + 30 * d[0], s0[1] + 30 * d[1], zs], [s0[0] + 46 * d[0], s0[1] + 44 * d[1], zs + 6], [130, 232, zs + 3], [176, 226, -250], [205, 227, -232], [234, 240, -210], hub], 2.4));
       }
       add(g, merge(soft), M.sleeve, 'rearCables'); add(g, merge(ends), M.rubber);
     }

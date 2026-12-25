@@ -23,6 +23,7 @@ const PATTERN = [
   'return vnoise(p * .16) * .7 + vnoise(p * .4) * .3;',
   `let w = vec2f(p.x + p.y, p.z) / 5.; let s = floor(w.x) + floor(w.y); let k = s - 4. * floor(s / 4.);
    if (k < 2.) { return .55 + .45 * sin(fract(w.x) * 3.1416); } return .4 * sin(fract(w.y) * 3.1416);`,
+  'return smoothstep(.45, .8, abs(fract(p.x / 1.7) - .5) * 2.);',
 ];
 // Embossed foil, see ../materials.js. s is mm along and around the pipe.
 const dimple = wgslFn(`
@@ -58,6 +59,7 @@ fn tint${finish}(base: vec3f, p: vec3f, d: f32, wear: f32, keep: f32, grime: f32
   var c = base * (1. - grime * wear);
   ${finish === 6 ? 'c *= .55 + .9 * d * keep;' : ''}
   ${finish === 9 ? 'c *= 1. + 1.25 * (d - .5) * keep;' : ''}
+  ${finish === 10 ? 'c *= mix(.36, .07 + .9 * d, keep);' : ''}
   ${finish === 7 ? `c *= mix(vec3f(1.04,1.,.95), vec3f(.88,.91,.97), smoothstep(.3, .7, vnoise(p * .012 + 3.)));` : ''}
   return c;
 }`, [noise]);

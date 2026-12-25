@@ -6,6 +6,7 @@ import { clearanceVolume } from './kinematics.js';
 import { V6, TURBO, MOUNTS, FIRING_ORDER } from './v6.js';
 import { PUMP_RATIO, GEROTOR, FUEL_PUMP } from './pumps.js';
 import { ERS_LIMITS as E, MGUK, MOTOR_RATIO, motorRpm, FULL_POWER_RPM, FULL_POWER_SECONDS, CELL_COUNT, CELLS, PACK_VOLTS, PACK_AMPS } from './ers.js';
+import { COOLING_LIMITS as C, cooler, tubeArea, faceArea } from './cooling.js';
 
 const n = (v, d = 1) => Number(v.toFixed(d));
 const CYL = ['cylinder'], ENGINE = ['v6', 'unit'], UNIT = ['unit'];
@@ -106,7 +107,7 @@ const ALL = [
     text: ['Lead air from the plenum into each cylinder\'s two ports.', 'Havayı hava haznesinden her silindirin iki kanalına taşır.'],
     facts: [['Length and shape', 'Boy ve biçim', '', 'rep']] },
   { id: 'plenum', only: ENGINE, name: ['Plenum', 'Hava haznesi'],
-    text: ['A round carbon vessel of pressurised air on a machined tray. Two pipes at the rear bring the air back from the coolers, which come with the next stage.', 'İşlenmiş bir tabla üzerinde yuvarlak, karbon bir basınçlı hava haznesi. Arkadaki iki boru havayı soğutuculardan geri getirir; soğutucular sonraki aşamada gelecek.'],
+    text: ['A round carbon vessel of pressurised air on a machined tray. Two pipes at the rear bring the air back from the coolers.', 'İşlenmiş bir tabla üzerinde yuvarlak, karbon bir basınçlı hava haznesi. Arkadaki iki boru havayı soğutuculardan geri getirir.'],
     facts: [['Pressure, at most', 'Basınç, en çok', '4.8 bar', 'fia'], ['Shape', 'Biçim', '', 'rep']] },
   { id: 'exhaustHeaders', only: ENGINE, name: ['Exhaust headers', 'Egzoz manifoldları'],
     text: ['Three pipes per bank join into one and lead the hot gas to the turbine. Dimpled metal foil wraps them into one bundle and keeps the heat in; the bare nickel alloy at the ends is dark grey.', 'Her sıradaki üç boru birleşip sıcak gazı türbine götürür. Kabartmalı metal folyo onları tek demet halinde sarar ve ısıyı içeride tutar; uçlarda açıkta kalan nikel alaşımı koyu gridir.'],
@@ -121,7 +122,7 @@ const ALL = [
     text: ['One rigid shaft for both wheels. Since 2026 no electric machine may sit on it.', 'İki çark için tek rijit mil. 2026\'dan beri üzerinde elektrik makinesi bulunamaz.'],
     facts: [['Between the wheels', 'Çarklar arası', `${TURBO.gap} mm`, 'rep', '≤ 175 mm'], ['Off the car\'s centre plane', 'Aracın orta düzleminden uzaklık', '0 mm', 'rep', '≤ 25 mm'], ['Diameter', 'Çap', '16 mm', 'rep'], ['Compressor behind the chassis face', 'Kompresörün şasi yüzüne uzaklığı', `${MOUNTS.chassisFace - TURBO.compressorRear} mm`, 'rep']] },
   { id: 'compressorHousing', only: ENGINE, name: ['Compressor housing', 'Kompresör gövdesi'],
-    text: ['The growing spiral slows the air down and turns its speed into pressure.', 'Genişleyen salyangoz havayı yavaşlatır ve hızını basınca çevirir.'],
+    text: ['The growing spiral slows the air down and turns its speed into pressure. Its outlet splits in two, one pipe to the cooler on each side.', 'Genişleyen salyangoz havayı yavaşlatır ve hızını basınca çevirir. Çıkışı ikiye ayrılır; her yandaki soğutucuya bir boru gider.'],
     facts: [['Shape', 'Biçim', '', 'rep']] },
   { id: 'compressorInlet', only: ENGINE, name: ['Air inlet', 'Hava girişi'],
     text: ['Brings outside air from the intake above the driver\'s head. It comes down behind the plenum as a flat duct, so the turbo can sit close to the engine.', 'Sürücünün başının üstündeki girişten dış havayı getirir. Haznenin arkasından yassı bir kanal olarak iner; böylece turbo motora yakın durabilir.'],
@@ -150,7 +151,7 @@ const ALL = [
     text: ['One on each side. A small wheel flings the water into a widening spiral and on into its own row of cylinders. It leaves at the rear of the head, on its way to the radiators. Cut across the engine to look inside.', 'Her yanda bir tane. Küçük bir çark suyu genişleyen salyangoza, oradan kendi silindir sırasına savurur. Su kafanın arkasından çıkıp radyatörlere gider. İçini görmek için motoru enine kes.'],
     facts: [['Driven by the engine at a fixed ratio', 'Motordan sabit oranla tahrik', '', 'fia'], ['Count', 'Adet', '2', 'rep'], ['Shape and place', 'Biçim ve yer', '', 'rep']] },
   { id: 'oilPumps', only: ENGINE, name: ['Oil pumps', 'Yağ pompaları'],
-    text: ['Stacked pump stages low on the crankcase. Seven suck oil out of the engine; one presses it back through the paper filter on the left. Two hoses take oil to its tank, two more serve the turbo\'s bearings.',
+    text: ['Stacked pump stages low on the crankcase. Seven suck oil out of the engine; one presses it back through the paper filter on the left. Two hoses take oil towards its tank, two more serve the turbo\'s bearings.',
       'Karterin altında art arda dizili pompa kademeleri. Yedisi yağı motordan emer, biri soldaki kâğıt filtreden geçirip geri basar. İki hortum yağı deposuna götürür, ikisi de turbo yataklarına gider.'],
     facts: [['Driven by the engine at a fixed ratio', 'Motordan sabit oranla tahrik', '', 'fia'], ['Stages', 'Kademe', '8', 'rep'], ['Shape and place', 'Biçim ve yer', '', 'rep']] },
   { id: 'pumpDrive', only: ENGINE, name: ['Pump gears and rotors', 'Pompa dişlileri ve rotorları'],
@@ -176,7 +177,7 @@ const ALL = [
     text: ['The still half: a stack of very thin steel sheets with flat copper bars in its slots. Three phase currents make a magnetic field that runs round and pulls the rotor along. Under braking it works as a generator.', 'Duran yarı: yarıklarında yassı bakır çubuklar olan çok ince çelik saclar. Üç fazlı akım, dönen bir manyetik alan kurup rotoru peşinden çeker. Frende jeneratör olarak çalışır.'],
     facts: [['Electrical power, driving or braking', 'Elektrik gücü, sürüşte ya da frende', `${E.power} kW`, 'fia'], ['Full power possible from', 'Tam güce ulaşılan V6 devri', `${n(FULL_POWER_RPM, 0)} rpm`, 'calc'], ['Slots / bars in each', 'Yarık / her birinde çubuk', `${MGUK.slots} / 4`, 'rep'], ['Sheet thickness', 'Sac kalınlığı', '0.1 mm', 'rep', '≥ 0.05 mm']] },
   { id: 'mguHousing', only: UNIT, name: ['Electric motor casing', 'Elektrik motoru gövdesi'],
-    text: ['Gear case, barrel and end cap. Water runs through the channels of a jacket around the stator; the two blue ports feed it. The casing must also hold back the pieces if something inside breaks.', 'Dişli kutusu, gövde ve arka kapak. Statoru saran ceketin kanallarında su dolaşır, iki mavi ağızdan beslenir. İçeride bir şey kırılırsa parçaları da bu gövde tutmak zorundadır.'],
+    text: ['Gear case, barrel and end cap. Water runs through the channels of a jacket around the stator; the two blue ports on top feed it. The casing must also hold back the pieces if something inside breaks.', 'Dişli kutusu, gövde ve arka kapak. Statoru saran ceketin kanallarında su dolaşır, üstteki iki mavi ağızdan beslenir. İçeride bir şey kırılırsa parçaları da bu gövde tutmak zorundadır.'],
     facts: [['Least mass of the motor with its gears', 'Dişlileriyle en az kütlesi', `${E.motorKg} kg`, 'fia'], ['Pieces must stay inside', 'Kopan parçalar içeride kalmalı', '', 'fia'], ['Diameter of the barrel', 'Gövde çapı', `${MGUK.casingDia} mm`, 'rep'], ['Place: on the crank axis, ahead of the engine', 'Yer: krank ekseninde, V6\'nın önünde', '', 'rep']] },
   { id: 'phaseCables', only: UNIT, name: ['Phase cables', 'Faz kabloları'],
     text: ['Three thick cables carry the current between motor and power electronics. Orange means high voltage. If one is unplugged or damaged, the system must switch itself off.', 'Üç kalın kablo, akımı elektrik motoru ile sürücüsü arasında taşır. Turuncu, yüksek gerilim demektir. Biri çıkar ya da hasar görürse sistem kendini kapatmak zorundadır.'],
@@ -199,6 +200,32 @@ const ALL = [
   { id: 'dcdc', only: UNIT, name: ['Low-voltage supply', 'Düşük gerilim beslemesi'],
     text: ['Makes the car\'s low voltage from the big battery: control units, pumps and sensors run on it. A diode keeps current from flowing back.', 'Büyük bataryadan aracın düşük gerilimini üretir: kontrol üniteleri, pompalar ve sensörler bununla çalışır. Bir diyot akımın geri akmasını önler.'],
     facts: [['Must sit in the battery case', 'Batarya kutusunun içinde olmalı', '', 'fia'], ['One-way diode', 'Tek yönlü diyot', '', 'fia'], ['Layout', 'Yerleşim', '', 'rep']] },
+  { id: 'chargeCoolers', only: UNIT, name: ['Charge air coolers', 'Hava soğutucuları'],
+    text: ['Air gets very hot when the turbo squeezes it. Cool air is denser and safer for the engine, so one cooler on each side takes the heat out first. Hot air arrives through the bare metal pipe, cool air leaves through the carbon one.',
+      'Turbo havayı sıkıştırınca hava çok ısınır. Serin hava daha yoğundur ve motor için daha güvenlidir; bu yüzden her yanda bir soğutucu önce bu ısıyı alır. Sıcak hava çıplak metal borudan gelir, serin hava karbon borudan çıkar.'],
+    facts: [['Air stays warmer than outside by', 'Motora giren hava dışarıdan en az', ['> 10 °C', '10 °C sıcak'], 'fia'], ['Core and tanks: aluminium alloy', 'Petek ve hazneler: alüminyum alaşımı', '', 'fia'], ['Core must not be 3D printed', 'Petek 3B yazıcıyla üretilemez', '', 'fia'],
+      ['Tube wall', 'Tüp et kalınlığı', `${cooler('charge').wall} mm`, 'rep', `≥ ${C.tubeWall} mm`], ['Face, both sides', 'Yüz alanı, iki yan', `${n(faceArea('charge'), 2)} m²`, 'calc'], ['Place, shape and size', 'Yer, biçim ve ölçü', '', 'rep']] },
+  { id: 'radiators', only: UNIT, name: ['Water radiators', 'Su radyatörleri'],
+    text: ['Hot water from each cylinder head runs through thin flat tubes. Air from the sidepod inlet passes between them and carries the heat away. The cooled water goes on through the oil cooler and back to the pump. Red strips seal the air duct.',
+      'Her silindir kafasından gelen sıcak su ince, yassı tüplerden geçer. Yan bölmeden giren hava tüplerin arasından akıp ısıyı alır. Soğuyan su yağ soğutucusundan geçip pompaya döner. Kırmızı şeritler hava kanalını sızdırmaz kapatır.'],
+    facts: [['Inside of one tube', 'Bir tüpün iç kesiti', `${n(tubeArea(cooler('water')), 0)} mm²`, 'rep', `≥ ${C.tubeArea} mm²`], ['Tube wall', 'Tüp et kalınlığı', `${cooler('water').wall} mm`, 'rep', `≥ ${C.tubeWall} mm`], ['Tubes on each side', 'Her yanda tüp', `${cooler('water').tubes}`, 'rep'],
+      ['Must not be seen from outside the car', 'Arabanın dışından görünmemeli', '', 'fia'], ['No water or oil line through the cockpit', 'Kokpitten su ya da yağ borusu geçemez', '', 'fia'], ['Place, shape and size', 'Yer, biçim ve ölçü', '', 'rep']] },
+  { id: 'coolantTank', only: UNIT, name: ['Coolant tank', 'Su deposu'],
+    text: ['The highest point of the water circuit. Air bubbles rise into it through two thin hoses. Its brass-coloured relief valve opens before the pressure gets dangerous; a sensor sits right beside it.',
+      'Su devresinin en yüksek noktası. Hava kabarcıkları iki ince hortumdan buraya yükselir. Pirinç renkli emniyet valfi, basınç tehlikeli olmadan açılır; hemen yanında bir basınç sensörü vardır.'],
+    facts: [['Relief valve opens at, at most', 'Emniyet valfi en geç', `${C.reliefBar} bar`, 'fia'], ['Pressure sensor next to the valve', 'Valfin yanında basınç sensörü', '', 'fia'], ['Shape and place', 'Biçim ve yer', '', 'rep']] },
+  { id: 'oilCoolers', only: UNIT, name: ['Oil coolers', 'Yağ soğutucuları'],
+    text: ['A small stack of plates on each side. Oil and water flow in turn between the plates, so the cooled water takes the oil\'s heat along. Much smaller than a radiator for oil alone.',
+      'Her yanda küçük bir plaka yığını. Plakaların arasında sırayla yağ ve su akar; soğumuş su böylece yağın ısısını da alır. Yalnız yağ için ayrı bir radyatörden çok daha küçüktür.'],
+    facts: [['Must be made of metal', 'Metalden yapılmalı', '', 'fia'], ['No oil further out than', 'Yağ en çok bu kadar dışarıda olabilir', `${C.oilHalf} mm`, 'fia'], ['Type, size and place', 'Tür, ölçü ve yer', '', 'rep']] },
+  { id: 'oilTank', only: UNIT, name: ['Oil tank', 'Yağ deposu'],
+    text: ['The engine keeps no oil in its own floor; it all waits here, in front of the engine. The oil enters spinning, which throws out the air. Plates with holes stop it from surging in corners. It leaves at the foot, straight into the engine.',
+      'Motor altında yağ tutmaz; yağın hepsi burada, motorun önünde bekler. Yağ içeri dönerek girer, böylece içindeki hava ayrılır. Delikli plakalar virajda çalkalanmayı önler. Yağ alttan doğrudan motora geri girer.'],
+    facts: [['Oil tanks in the car', 'Araçtaki yağ deposu', '1', 'fia'], ['Oil level is measured at all times', 'Yağ seviyesi sürekli ölçülür', '', 'fia'], ['Volume', 'Hacim', ['about 5 litres', 'yaklaşık 5 litre'], 'rep'], ['Shape and place', 'Biçim ve yer', '', 'rep']] },
+  { id: 'ersCoolers', only: UNIT, name: ['Electric side cooling', 'Elektrik tarafı soğutması'],
+    text: ['Battery and electric motor must stay much cooler than the engine, so they have circuits of their own: the right one for the battery, the left one for the motor. A small electric pump drives each.',
+      'Batarya ve elektrik motoru, V6\'dan çok daha serin kalmalıdır; bu yüzden kendi devreleri vardır. Sağdaki bataryaya, soldaki elektrik motoruna gider. Her birini küçük bir elektrikli pompa çevirir.'],
+    facts: [['Tube wall', 'Tüp et kalınlığı', `${cooler('ers').wall} mm`, 'rep', `≥ ${C.tubeWall} mm`], ['Pumps', 'Pompa', '2', 'rep'], ['Which side serves which', 'Hangi yan neyi soğutur', '', 'rep'], ['Shape and place', 'Biçim ve yer', '', 'rep']] },
 ];
 
 /** Cards for a model: 'cylinder', 'v6' (engine alone) or 'unit' (engine with motor and battery). */

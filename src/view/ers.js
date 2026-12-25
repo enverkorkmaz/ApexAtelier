@@ -84,6 +84,9 @@ const sign = (x, y, z, s, turn = 0) => {
 /** Round multi-pin plug along +Y from the origin: shell, coloured ring, back end. */
 const plug = (r, l) => ({ body: lathe([[0, 0], [r, 0], [r, l * 0.5], [r * 0.86, l * 0.52], [r * 0.86, l * 0.8], [r * 0.5, l], [0, l]], 24), ring: lathe([[r * 0.86, l * 0.55], [r + 0.5, l * 0.55], [r + 0.5, l * 0.68], [r * 0.86, l * 0.68], [r * 0.86, l * 0.55]], 24) });
 
+/** Coolant connections, z in the engine frame: on top of the motor's jacket and on the right side of the battery. */
+export const MOTOR_PORTS = [284, 416], BATTERY_PORTS = [236, 290];
+
 /** Adds the electric side. `crank` turns with the crankshaft. Returns the pose function. */
 export function* ersSteps(rig, crank) {
   const { part, add, root } = rig;
@@ -200,7 +203,7 @@ export function* ersSteps(rig, crank) {
     add(b, merge([slab(poly([[8, 76], [24, 72.4], [40, 65.2], [54, 55], [61, 60], [61, 84], [58, 87], [11, 87], [8, 84]]), 372, 436, 1.2), ...[384, 404, 424].map((z) => barZ(8.6, 0, 8, { seg: 28 }).rotateY(Math.PI / 2).translate(59, 73, z))]), M.frame, 'terminalBox');
     const [plate, mark] = sign(34, 87, 404, 40); add(b, plate, M.sign); add(b, mark, M.rubber);
     const port = (z, a) => aim(merge([lathe([[0, 0], [9, 0], [9, 5], [6, 6], [6, 15], [7, 16], [7, 18], [0, 18]], 28), new THREE.CylinderGeometry(9.6, 9.6, 6, 6).translate(0, 9, 0)]), [76 * Math.cos(a), 76 * Math.sin(a), z], [Math.cos(a), Math.sin(a), 0]);
-    add(b, merge([port(284, 128 * RAD), port(416, 128 * RAD)]), M.fitting, 'coolingPorts');
+    add(b, merge(MOTOR_PORTS.map((z) => port(z, 128 * RAD))), M.fitting, 'coolingPorts');
     const bodies = [], colours = [];
     [310, 334, 358].forEach((z) => { const p = plug(5, 20), a = 104 * RAD, go = (q) => aim(q, [76.5 * Math.cos(a), 76.5 * Math.sin(a), z], [Math.cos(a), Math.sin(a), 0]); bodies.push(go(p.body)); colours.push(go(p.ring)); });
     [310, 334, 358].forEach((z, i) => bodies.push(tube([[-23.1, 93.3, z], [-27, 103, z], [-52, 106, z - 2 - i * 3], [-88, 98, 326 + i * 5], [-120, 84, 330 + i * 4], [-130, 72, 330 + i * 4]], 2, { seg: 10 })));
@@ -246,11 +249,10 @@ export function* ersSteps(rig, crank) {
     for (const x of [-92, 92]) grille((q) => q.translate(x, -50, F));
     for (const [k, z] of [[1, 540], [1, 580], [-1, 540], [-1, 580]]) grille((q) => q.rotateY((k * Math.PI) / 2).translate(k * H, -50, z));
     add(g, merge(discs.map((d) => d[0])), M.steel, 'gasVents'); add(g, merge(discs.map((d) => d[1])), M.rubber);
-    // Low-voltage plugs and the battery coolant's quick couplings face the engine.
-    const body = [], tint = [], cool = [];
+    // Low-voltage plugs face the engine; the battery coolant's quick couplings sit low on the right side.
+    const body = [], tint = [], cool = BATTERY_PORTS.map((z) => lathe([[0, 0], [15, 0], [15, 3], [11, 4], [11, 9], [12.4, 9.6], [12.4, 12], [8, 12], [8, 8], [0, 8]], 36).rotateZ(-Math.PI / 2).translate(H, -55, z));
     for (const k of [-1, 1]) {
       for (const [x, y, r] of [[122, -32, 9], [146, -32, 9], [122, -58, 7]]) { const p = plug(r, 11), go = (q) => q.rotateX(-Math.PI / 2).translate(k * x, y, R0); body.push(go(p.body)); tint.push(go(p.ring)); }
-      cool.push(merge([lathe([[0, 0], [15, 0], [15, 3], [11, 4], [11, 9], [12.4, 9.6], [12.4, 12], [8, 12], [8, 8], [0, 8]], 36)]).rotateX(-Math.PI / 2).translate(k * 190, -48, R0));
     }
     add(g, merge(body), M.rubber, 'plugs'); add(g, merge(tint), M.sign); add(g, merge(cool), M.fitting);
 

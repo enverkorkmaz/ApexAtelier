@@ -8,7 +8,7 @@ const stencil = (side, op) => new THREE.MeshBasicMaterial({
   stencilWrite: true, stencilFunc: THREE.AlwaysStencilFunc, stencilFail: op, stencilZFail: op, stencilZPass: op,
 });
 // Castings first: whatever sits inside them paints over their cut face.
-const BASE = new Set([M.cast, M.castIron, M.cover, M.carbon, M.foil, M.rubber, M.hose, M.orange, M.laminated]);
+const BASE = new Set([M.cast, M.castIron, M.cover, M.carbon, M.foil, M.rubber, M.hose, M.orange, M.laminated, M.fins]);
 
 /** gpu: { clip, toNode, stencil } when the WebGPU renderer clips through a ClippingGroup. */
 export function createSection(root, unit, gpu = null) {

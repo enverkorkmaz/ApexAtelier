@@ -24,7 +24,7 @@ const TEXT = {
   look: ['New view (trial)', 'Yeni görüntü (deneme)'], noLook: ['New view: no WebGPU here', 'Yeni görüntü: WebGPU yok'],
   export: ['Save 3D model (GLB)', '3B modeli kaydet (GLB)'],
   rpm: ['Engine speed', 'Motor devri'], slow: ['Playback', 'Oynatma'], explode: ['Take apart', 'Parçala'],
-  housing: ['Show housings', 'Gövdeyi göster'], flame: ['Show combustion', 'Yanmayı göster'],
+  housing: ['Show housings', 'Gövdeyi göster'], cooling: ['Show cooling', 'Soğutmayı göster'], flame: ['Show combustion', 'Yanmayı göster'],
   play: ['Play', 'Oynat'], pause: ['Pause', 'Durdur'], slower: ['slower', 'yavaş'],
   intake: ['Intake', 'Emme'], compression: ['Compression', 'Sıkıştırma'], power: ['Power', 'Ateşleme'], exhaust: ['Exhaust', 'Egzoz'],
   crank: ['Crank angle', 'Krank açısı'], speed: ['Piston speed', 'Piston hızı'], accel: ['Piston acceleration', 'Piston ivmesi'],
@@ -78,6 +78,7 @@ const VIEWS = UNIT ? {
   hero: [[10.2, 4.0, 7.6], [0, 0.62, 0]], front: [[0, 2.4, 13], [0, 0.7, 0]], cross: [[2.6, 3.0, 10.4], [0, 0.55, 0.4]], rear: [[-7.6, 4.2, -10.4], [0, 0.8, -0.4]],
   top: [[0.01, 15, 3.4], [0, 0.4, 0]], side: [[14, 1.8, 0.1], [0, 0.75, 0.05]], bank: [[-9.2, 9.4, 5.2], [0.4, 0.4, 0]],
   battery: [[5.4, 4.4, 7.6], [0, 0, 1.9]], motor: [[3.3, 0.85, 0.98], [0, 0.1, 0.98]],
+  cooling: [[6.6, 4.6, -9.2], [0.5, 0.6, 0.6]],
 } : WHOLE ? {
   hero: [[6.1, 3.1, 7.5], [0.05, 0.92, 0.15]], front: [[0, 1.6, 11], [0, 0.95, 0]], cross: [[0.9, 2.1, 8.4], [0, 0.95, 0]], rear: [[-6.2, 3.4, -8.6], [0, 1.0, -0.3]],
   turbo: [[3.4, 2.5, -5.4], [0, 1.15, -1.25]], header: [[5.4, 0.5, 1.8], [0.9, 0.7, 0.2]], top: [[0.01, 12, 3], [0, 1, 0]],
@@ -103,6 +104,8 @@ const HOUSING = WHOLE ? ['block', 'head', 'liner', 'seats', 'crankcase', 'camCov
 // Nobody can see these while the housings are on and together, so they are skipped then. tools/hidden.mjs checks the list.
 const INSIDE = WHOLE ? ['piston', 'rings', 'pistonPin', 'bearings', 'liner', 'seats', 'intakeValves', 'exhaustValves', 'airSprings', 'fingers', 'sparkPlug',
   ...(UNIT ? ['mguGears', 'mguRotor', 'mguStator', 'batteryCells', 'batteryBoards', 'powerElectronics', 'hvSafety', 'dcdc'] : [])] : [];
+// The coolers stand in front of the engine's sides, so they can be put away.
+const COOLING = UNIT ? ['chargeCoolers', 'radiators', 'ersCoolers', 'oilCoolers', 'oilTank', 'coolantTank'] : [];
 const groupsOf = (id) => engine.parts.get(id).map((p) => p.group);
 const meshesOf = (id) => groupsOf(id).flatMap((g) => { const m = []; g.traverse((o) => o.isMesh && !o.userData.aid && m.push(o)); return m; });
 
@@ -243,8 +246,12 @@ $('explode').oninput = (e) => { state.explode = Number(e.target.value); };
 const housing = () => { for (const id of HOUSING) for (const g of groupsOf(id)) g.visible = $('housing').checked; };
 $('housing').checked = query.get('housing') !== '0';
 $('housing').onchange = housing;
+const cooling = () => { for (const id of COOLING) for (const g of groupsOf(id)) g.visible = $('cooling').checked; };
+$('cooling').parentElement.hidden = !UNIT;
+$('cooling').checked = query.get('cooling') !== '0';
+$('cooling').onchange = cooling;
 $('flame').checked = query.get('flame') !== '0';
-housing();
+housing(); cooling();
 for (const b of $('model').children) b.onclick = () => {
   const q = new URLSearchParams({ model: b.dataset.model, ...(gpu && { renderer: 'webgpu' }) });
   if (b.dataset.model !== MODEL) location.search = q;
@@ -318,6 +325,40 @@ $('export').onclick = async () => {
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 };
 
+/** Share of a cylinder's burn that no cooler, tank or air pipe hides, for the glow through closed metal. */
+const SCREENS = (UNIT ? [...COOLING, 'compressorHousing'] : []).flatMap(meshesOf).filter((m) => /Tanks$|Fins$|oilTank|coolantTank$|Air$|AirJoints$|^compressorHousing$/.test(m.name));
+const PROBES = [[0, 0], [28, 0], [-28, 0], [0, 28], [0, -28], [20, 20], [-20, -20]].map(([x, z]) => new THREE.Vector3(x, 196, z));
+const CELL = 7 * SCALE, probe = new THREE.Vector3(), step = new THREE.Vector3();
+const cellAt = (v) => ((Math.floor(v.x / CELL) + 512) * 1024 + Math.floor(v.y / CELL) + 512) * 1024 + Math.floor(v.z / CELL) + 512;
+let filled = null;
+/** Coarse cells that the screens fill, 7 mm wide: far cheaper to look through than their triangles. */
+function fill() {
+  const cells = new Set(), v = [0, 1, 2].map(() => new THREE.Vector3()), q = new THREE.Vector3();
+  for (const m of SCREENS) {
+    const { index, attributes: { position: p } } = m.geometry;
+    for (let i = 0; i < (index ?? p).count; i += 3) {
+      v.forEach((w, k) => w.fromBufferAttribute(p, index ? index.getX(i + k) : i + k).applyMatrix4(m.matrixWorld));
+      const n = Math.max(1, Math.ceil(Math.max(v[0].distanceTo(v[1]), v[1].distanceTo(v[2]), v[2].distanceTo(v[0])) / CELL));
+      for (let a = 0; a <= n; a++) for (let b = 0; b <= n - a; b++) cells.add(cellAt(q.copy(v[0]).multiplyScalar(a / n).addScaledVector(v[1], b / n).addScaledVector(v[2], 1 - (a + b) / n)));
+    }
+  }
+  return cells;
+}
+function clear(gas) {
+  if (!SCREENS.length || !$('cooling').checked || shown > 0) return 1; // taken apart, nothing stands in front for long
+  filled ??= fill();
+  let open = 0;
+  for (const p of PROBES) {
+    probe.copy(p).applyMatrix4(gas.matrixWorld);
+    const far = probe.distanceTo(camera.position), n = Math.min(260, Math.floor(far / CELL));
+    step.copy(camera.position).sub(probe).setLength(CELL);
+    let k = 0;
+    while (k < n && !filled.has(cellAt(probe))) { probe.add(step); k++; }
+    if (k === n) open++;
+  }
+  return (open / PROBES.length) ** 3; // a mostly hidden burn should not tint what hides it
+}
+
 const ray = new THREE.Raycaster();
 ray.layers.enableAll();
 let down = null;
@@ -380,7 +421,7 @@ renderer.setAnimationLoop((now) => {
   engine.setExplode(shown);
   // Closed metal hides the burn, so it shines through. Above three firings a second it softens instead of flickering.
   const firings = state.playing ? cyclesPerSecond() * (WHOLE ? 6 : 1) : 0;
-  engine.setFlame({ shown: $('flame').checked, gain: Math.min(1, 3 / Math.max(firings, 1e-3)), through: WHOLE && $('housing').checked && !section.active() });
+  engine.setFlame({ shown: $('flame').checked, gain: Math.min(1, 3 / Math.max(firings, 1e-3)), through: WHOLE && $('housing').checked && !section.active(), clear });
   engine.pose(state.deg);
   scene.updateMatrixWorld();
   section?.update();

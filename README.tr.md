@@ -2,9 +2,9 @@
 
 **Çalıştırıp kesebileceğin ve parçalarına ayırabileceğin bir 2026 Formula 1 güç ünitesi.**
 
-![Tüm güç ünitesi: elektrik motorunu saran turuncu batarya kutusu ve arkasında çalışan V6](docs/engine.jpg)
+![Tüm güç ünitesi: elektrik motorunu saran turuncu batarya kutusu, arkasında çalışan V6 ve iki yanda soğutucular](docs/engine.jpg)
 
-V6'nın tamamı olması gerektiği gibi hareket eder: krank mili, altı silindir, iki kafa, 24 supap, dört eksantrik mili ve dişli tahriki, turbo, folyo sarılı egzoz manifoldları, wastegate valfleri, gaz kelebekleri, hava haznesi, yakıt hatları, kablolar ve rotorları gövdelerinin içinde dönen su ve yağ pompaları. Önünde elektrik tarafı durur: krankı kendi planet dişlisiyle süren elektrik motoru ve güç elektroniğiyle birlikte batarya. Bu, en küçük parçasına kadar incelenebilen bir arabaya giden ilk adım.
+V6'nın tamamı olması gerektiği gibi hareket eder: krank mili, altı silindir, iki kafa, 24 supap, dört eksantrik mili ve dişli tahriki, turbo, folyo sarılı egzoz manifoldları, wastegate valfleri, gaz kelebekleri, hava haznesi, yakıt hatları, kablolar ve rotorları gövdelerinin içinde dönen su ve yağ pompaları. Önünde elektrik tarafı durur: krankı kendi planet dişlisiyle süren elektrik motoru ve güç elektroniğiyle birlikte batarya. İki yanda eğimli birer soğutucu sırası durur; su, yağ ve hava borularıyla motora bağlanır. Bu, en küçük parçasına kadar incelenebilen bir arabaya giden ilk adım.
 
 ## İçine bak
 
@@ -19,6 +19,10 @@ Tek kaydırıcıyla parçala ya da gövdeyi gizleyip hareketli parçaları izle.
 | Batarya kutusunun içi | Elektrik motorunun kesiti |
 |---|---|
 | ![İzleme kartlarının altında dört hücre yığını, akım çubukları ve güç elektroniği](docs/battery.jpg) | ![Rotor, stator, su ceketi, planet dişli ve kranka giden mil](docs/motor.jpg) |
+
+![Soğutmanın arkadan görünüşü: her yanda üç soğutucu, turboya ve motora giden borular, yağ ve su depoları](docs/cooling.jpg)
+
+Her yanda üç soğutucu var: arkadaki turbonun sıcak havası, ortadaki motorun suyu, öndeki batarya ya da elektrik motoru için. Bir kutucuk soğutmayı gizler, arkasındaki motoru görürsün.
 
 ![Egzoz manifoldları seçili, bilgi kartı açık](docs/app.jpg)
 
@@ -45,7 +49,9 @@ Sonra http://127.0.0.1:5328 adresini aç. Model tarayıcıda kurulur, bu birkaç
 
 Motor araca kuralların söylediği noktalardan bağlanır: şasiye altı, vites kutusuna dört saplama, iki yüz arası 480 mm. Turbo bloğun hemen arkasında, burnu V'nin içinde durur; FIA'nın kendi çiziminde olduğu gibi her sıranın egzozu ona kendi yanından girer. Tam yeri bizim seçimimizdir. Kurallar turboyu ayrıca bir hacmin içinde tutar, ama FIA bu hacmi yalnız takımlara ve motor üreticilerine açık CAD verisi olarak yayımlıyor; o dosyayı görmedik, bu yüzden turbo ona göre denetlenmedi.
 
-Elektrik motoru ve batarya; yer, hız, tork, gerilim ve renk kurallarına uyar: batarya kutusunun en az %70'i turuncu olmalı. Biçimleri yayımlanmış fotoğraf ve çizimlere dayanır; ölçüler, dişli oranı ve kutunun U biçimi bizim seçimimizdir. FIA'nın bu parçalara ayırdığı alanın ön ucu da görmediğimiz bir CAD verisidir. Soğutmaları henüz çizilmedi, bu yüzden su ağızları şimdilik boştadır.
+Elektrik motoru ve batarya; yer, hız, tork, gerilim ve renk kurallarına uyar: batarya kutusunun en az %70'i turuncu olmalı. Biçimleri yayımlanmış fotoğraf ve çizimlere dayanır; ölçüler, dişli oranı ve kutunun U biçimi bizim seçimimizdir. FIA'nın bu parçalara ayırdığı alanın ön ucu da görmediğimiz bir CAD verisidir.
+
+Soğutucular malzeme, tüp kalınlığı ve tüp kesiti kurallarına uyar, gövde kurallarının bıraktığı alanın içinde kalır. Tek yağ deposu vardır; su deposunda emniyet valfi ve hemen yanında basınç sensörü bulunur. Soğutucuların yeri, biçimi ve boyu bizim seçimimizdir; gerçek araçların yayımlanmış fotoğraflarına dayanır. Ne kadar ısı attıkları hesaplanmadı.
 
 Hareket bu ölçüler için kesindir. Silindirler 90° V6'ya uygun olarak 1-5-2-6-3-4 sırasıyla, 150° ve 90° aralıklarla ateşlenir. Turbo devri, krank devrinin sabit 12 katı olarak gösterilir. Alevin zamanlaması temsili, görünüşü anlatım amaçlıdır; bu bir yanma simülasyonu değildir.
 
@@ -56,7 +62,7 @@ Hareket bu ölçüler için kesindir. Silindirler 90° V6'ya uygun olarak 1-5-2-
 | 1 | Parça kartlarıyla çalışan tek silindir | Bitti |
 | 2 | Tam V6: blok, kafalar, eksantrikler, turbo, egzoz, kesitler | Bitti |
 | 2.5 | Daha gerçekçi görüntü. WebGPU denendi, az fark etti. Motorun dışı artık gerçek motor fotoğraflarına ve FIA bağlantı noktalarına göre: üçgen yan çerçeveler, ince eksantrik kapakları, tek demet halinde folyo sarılı egzoz, yuvarlak hava haznesi, ön kapak, bloğun arkasına sokulmuş derli toplu turbo ve çevresindeki borular, kablolar, sensörler. Pompaların içi de çizildi, hareketlerini kranktan dişlilerle alıyorlar | Bitti |
-| 3 | Güç ünitesi: MGU-K ve batarya hazır, sırada soğutma var | Sürüyor |
+| 3 | Güç ünitesi: MGU-K, batarya ve radyatörleri, yağ soğutucuları, depoları, pompaları, borularıyla soğutma | Bitti |
 | 4 | Arabanın tamamı | Planlandı |
 | 5 | Atölye: ölçüleri değiştir, sonucu gör | Planlandı |
 | 6 | İkinci araç | Planlandı |

@@ -8,7 +8,8 @@ import { MGUK, MOTOR_RATIO, PLANETARY, CELL_COUNT, inErsVolume } from '../src/co
 
 const engine = buildV6({ electric: true });
 const pose = (deg) => { engine.pose(deg); engine.root.updateMatrixWorld(true); };
-const electric = partsFor('unit').map((c) => c.id).filter((id) => !partsFor('v6').some((c) => c.id === id));
+const cooling = ['chargeCoolers', 'radiators', 'coolantTank', 'oilCoolers', 'oilTank', 'ersCoolers'];
+const electric = partsFor('unit').map((c) => c.id).filter((id) => !cooling.includes(id) && !partsFor('v6').some((c) => c.id === id));
 const meshes = (id) => engine.parts.get(id).flatMap((p) => p.group.children.filter((o) => o.isMesh));
 const all = (name) => { const r = []; engine.root.traverse((o) => o.isMesh && o.name === name && r.push(o)); return r; };
 const cloud = (m) => { const p = m.geometry.attributes.position, out = []; for (let i = 0; i < p.count; i++) out.push(new THREE.Vector3().fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld)); return out; };
