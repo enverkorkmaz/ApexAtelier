@@ -4,6 +4,7 @@
 import { SPEC } from './spec.js';
 import { clearanceVolume } from './kinematics.js';
 import { V6, TURBO, MOUNTS, FIRING_ORDER } from './v6.js';
+import { PUMP_RATIO, GEROTOR, FUEL_PUMP } from './pumps.js';
 
 const n = (v, d = 1) => Number(v.toFixed(d));
 const CYL = ['cylinder'], ENGINE = ['v6'];
@@ -136,19 +137,31 @@ const ALL = [
   { id: 'tailpipe', only: ENGINE, name: ['Tailpipe', 'Egzoz borusu'],
     text: ['The single exit for all exhaust gas, wastegates included.', 'Wastegate dahil bütün egzoz gazının tek çıkışı.'],
     facts: [['Count', 'Adet', '1', 'fia'], ['Shape', 'Biçim', '', 'rep']] },
+  { id: 'throttles', only: ENGINE, name: ['Throttles', 'Gaz kelebekleri'],
+    text: ['One round flap in each charge pipe meters the air on its way to the plenum. A small electric motor turns it. Here they stand fully open, edge-on to the air.',
+      'Her hava borusundaki yuvarlak kelebek, hazneye giden havayı ayarlar. Onu küçük bir elektrik motoru çevirir. Burada tam açık duruyor; havaya yalnız kenarı bakıyor.'],
+    facts: [['In the path to any cylinder, at most', 'Her silindirin hava yolunda, en çok', '1', 'fia'], ['Count', 'Adet', '2', 'rep'], ['Place and drive', 'Yer ve tahrik', '', 'rep']] },
   { id: 'fuelSystem', only: ENGINE, name: ['Fuel pump and rails', 'Yakıt pompası ve hatları'],
-    text: ['A small pump in the V raises the fuel to high pressure. A rail along each bank shares it between three injectors.', 'V\'nin içindeki küçük pompa yakıtı yüksek basınca çıkarır. Her sıra boyunca uzanan hat onu üç enjektöre dağıtır.'],
-    facts: [['Fuel pressure, at most', 'Yakıt basıncı, en çok', '350 bar', 'fia'], ['Injectors per cylinder', 'Silindir başına enjektör', '1', 'fia'], ['Shape and routing', 'Biçim ve yol', '', 'rep']] },
-  { id: 'waterPumps', only: ENGINE, name: ['Water pumps', 'Su pompaları'],
-    text: ['One on each side, pushing cooling water into its own row of cylinders. The outer pipe comes from the radiators. Drawn from the outside only.', 'Her yanda bir tane; soğutma suyunu kendi silindir sırasına basar. Dıştaki boru radyatörlerden gelir. Yalnız dışı çizildi.'],
-    facts: [['Count', 'Adet', '2', 'rep'], ['Shape and place', 'Biçim ve yer', '', 'rep']] },
+    text: ['A three-lobed cam on the right intake camshaft pushes the pump\'s plunger and raises the fuel to high pressure. A rail along each bank shares it between three injectors.', 'Sağ emme eksantriğindeki üç çıkıntılı kam pompanın pistonunu iter ve yakıtı yüksek basınca çıkarır. Her sıra boyunca uzanan hat onu üç enjektöre dağıtır.'],
+    facts: [['Fuel pressure, at most', 'Yakıt basıncı, en çok', '350 bar', 'fia'], ['Injectors per cylinder', 'Silindir başına enjektör', '1', 'fia'], ['Driven by a camshaft only', 'Yalnız eksantrikten tahrik', '', 'fia'], ['Pressure and temperature are measured', 'Basınç ve sıcaklık ölçülür', '', 'fia'],
+      ['Plunger stroke', 'Piston kursu', `${FUEL_PUMP.lift} mm`, 'rep'], ['Shape and routing', 'Biçim ve yol', '', 'rep']] },
+  { id: 'waterPumps', only: ENGINE, name: ['Water pumps and pipes', 'Su pompaları ve boruları'],
+    text: ['One on each side. A small wheel flings the water into a widening spiral and on into its own row of cylinders. It leaves at the rear of the head, on its way to the radiators. Cut across the engine to look inside.', 'Her yanda bir tane. Küçük bir çark suyu genişleyen salyangoza, oradan kendi silindir sırasına savurur. Su kafanın arkasından çıkıp radyatörlere gider. İçini görmek için motoru enine kes.'],
+    facts: [['Driven by the engine at a fixed ratio', 'Motordan sabit oranla tahrik', '', 'fia'], ['Count', 'Adet', '2', 'rep'], ['Shape and place', 'Biçim ve yer', '', 'rep']] },
   { id: 'oilPumps', only: ENGINE, name: ['Oil pumps', 'Yağ pompaları'],
-    text: ['Stacked pumps low on the crankcase. Most of them suck oil out of the engine, one presses it back through the filter, and two hoses serve the turbo\'s bearings. Drawn from the outside only.',
-      'Karterin altında üst üste dizili pompalar. Çoğu yağı motordan emer, biri filtreden geçirip geri basar; iki hortum da turbo yataklarına gider. Yalnız dışı çizildi.'],
-    facts: [['Stages', 'Kademe', '8', 'rep'], ['Shape and place', 'Biçim ve yer', '', 'rep']] },
+    text: ['Stacked pump stages low on the crankcase. Seven suck oil out of the engine; one presses it back through the paper filter on the left. Two hoses take oil to its tank, two more serve the turbo\'s bearings.',
+      'Karterin altında art arda dizili pompa kademeleri. Yedisi yağı motordan emer, biri soldaki kâğıt filtreden geçirip geri basar. İki hortum yağı deposuna götürür, ikisi de turbo yataklarına gider.'],
+    facts: [['Driven by the engine at a fixed ratio', 'Motordan sabit oranla tahrik', '', 'fia'], ['Stages', 'Kademe', '8', 'rep'], ['Shape and place', 'Biçim ve yer', '', 'rep']] },
+  { id: 'pumpDrive', only: ENGINE, name: ['Pump gears and rotors', 'Pompa dişlileri ve rotorları'],
+    text: ['A gear on the crank turns both pump shafts through one idler each. In every oil stage a four-lobed rotor turns inside a five-lobed ring: the pockets between them grow on the suction side and close on the pressure side. Hide the housings to watch.',
+      'Krankdaki dişli, birer ara dişliyle iki pompa milini de çevirir. Her yağ kademesinde dört çıkıntılı rotor, beş çıkıntılı halkanın içinde döner: aradaki cepler emiş tarafında büyür, basma tarafında kapanır. İzlemek için gövdeyi gizle.'],
+    facts: [['Speed against the crank', 'Kranka göre hız', `${PUMP_RATIO.toFixed(2)} ×`, 'rep'], ['Rotor and ring lobes', 'Rotor ve halka çıkıntısı', `${GEROTOR.inner} / ${GEROTOR.outer}`, 'rep'], ['Water wheel blades', 'Su çarkı kanadı', '6', 'rep']] },
+  { id: 'valveAir', only: ENGINE, name: ['Valve air supply', 'Supap havası'],
+    text: ['The valves close on compressed air, not on steel springs. A small regulator on each head holds the pressure; its rail feeds the three cylinders.', 'Supapları çelik yay yerine basınçlı hava kapatır. Her kafadaki küçük regülatör basıncı sabit tutar, hattı üç silindiri besler.'],
+    facts: [['Pressure held by a mechanical regulator or the standard ECU', 'Basıncı mekanik regülatör ya da standart ECU tutar', '', 'fia'], ['Shape and routing', 'Biçim ve yol', '', 'rep']] },
   { id: 'wiring', only: ENGINE, name: ['Wiring and sensors', 'Kablolar ve sensörler'],
-    text: ['Feeds the six ignition coils and brings back signals from the camshafts and the exhaust. A real engine carries far more; only the main runs are drawn.', 'Altı ateşleme bobinini besler, eksantriklerden ve egzozdan sinyal getirir. Gerçek motorda çok daha fazlası vardır; yalnız ana hatlar çizildi.'],
-    facts: [['Routing', 'Yol', '', 'rep']] },
+    text: ['Feeds coils, injectors, throttles and wastegates, and brings back signals: camshafts, knock, plenum pressure, turbo speed, exhaust heat and oxygen. The control unit itself sits in the chassis. A real engine carries still more.', 'Bobinleri, enjektörleri, gaz kelebeklerini ve wastegate valflerini besler; sinyal getirir: eksantrik, vuruntu, hazne basıncı, turbo hızı, egzoz ısısı ve oksijen. Kontrol ünitesi şasidedir. Gerçek motorda daha da fazlası vardır.'],
+    facts: [['Knock sensors, at most one per cylinder', 'Vuruntu sensörü, silindir başına en çok bir', '4', 'rep', '≤ 6'], ['Exhaust heat sensors', 'Egzoz ısı sensörü', '6', 'rep'], ['Routing', 'Yol', '', 'rep']] },
 ];
 
 /** Cards for a model: 'cylinder' or 'v6'. */

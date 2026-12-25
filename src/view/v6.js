@@ -9,6 +9,9 @@ import { TAU, lathe, alongZ, barZ, slab, poly, circlePath, hex, grid, merge, smo
 import { createRig, vec } from './rig.js';
 import { createFlames } from './flame.js';
 import * as P from './pieces.js';
+import { buildPumps, DRIVE_SLOT, WATER_INLET } from './pumps.js';
+import { buildFuelPump, buildPlumbing, PUMP_LEAN } from './plumbing.js';
+import { FUEL_PUMP } from '../core/pumps.js';
 
 const ROWS = [1, 0, -1].map((k) => k * V6.boreSpacing);
 const W = 57; // half width of block and head
@@ -41,7 +44,6 @@ export const hood = (d) => {
   };
   return [...half('exhaust'), ...half('intake').reverse()];
 };
-const PUMP = [134, -44]; // shaft line of the pumps, on both sides of the crankcase
 const HEAD_PIPE = [98, 157]; // where a bank's three exhaust pipes become one, in the bank's cross-section
 /** Hand-fitted foil: slightly lumpy, with one folded seam along the pipe. */
 const foilSkin = (n) => (p, u, turn) => {
@@ -149,7 +151,9 @@ export function buildV6() {
     const u = [[99.7, 19], [88, -30], [74, -69], [-74, -69], [-88, -30], [-99.7, 19], [-91.9, 26.9], [-81, -26], [-68, -62], [68, -62], [81, -26], [91.9, 26.9]];
     const valley = [[19, 99.7], [26.9, 91.9], [0, 76], [-26.9, 91.9], [-19, 99.7], [0, 93]];
     const wall = [[91.9, 26.9], [81, -26], [68, -62], [-68, -62], [-81, -26], [-91.9, 26.9], [-26.9, 91.9], [0, 76], [26.9, 91.9]];
-    const cast = [slab(poly(ccw(u)), -161, 161), slab(poly(ccw(valley)), -161, 161)];
+    // The sides are open in the plane of the pump drive; its own case closes them from outside.
+    const [d0, d1] = DRIVE_SLOT, sump = [[80, -75], [80, -69.6], [-80, -69.6], [-80, -75]];
+    const cast = [slab(poly(ccw(u)), -161, d0), slab(poly(ccw(sump)), d0 - 0.1, d1 + 0.1), slab(poly(ccw(u)), d1, 161), slab(poly(ccw(valley)), -161, 161)];
     const shells = [];
     for (const [a, b] of [[142, 161], [41.5, 59.5], [-59.5, -41.5], [-161, -142]]) {
       const s = poly(ccw(wall));
@@ -170,8 +174,8 @@ export function buildV6() {
     const rib = (z) => [-1, 1].map((s) => slab(poly(ccw([[s * 99, 17], [s * 97, -10], [s * 84, -66], [s * 72, -69], [s * 86, -30]])), z - 2.5, z + 2.5, 0.8));
     for (const z of [-151, -101, -50.5, 0, 50.5, 101, 151]) cast.push(...rib(z));
     for (const s of [-1, 1]) {
-      cast.push(new THREE.BoxGeometry(17, 9, 322).translate(s * 95, -28, 0));
-      cast.push(barZ(8, -158, 158, { chamfer: 2, seg: 36 }).translate(s * 86, -52, 0));
+      for (const [a, b] of [[-161, 127], [147, 161]]) cast.push(new THREE.BoxGeometry(17, 9, b - a).translate(s * 95, -28, (a + b) / 2));
+      cast.push(barZ(8, -158, 126, { chamfer: 2, seg: 36 }).translate(s * 86, -52, 0));
     }
     add(g, merge(cast), M.cast); add(g, merge(shells), M.bearing);
     const studs = [];
@@ -213,7 +217,7 @@ export function buildV6() {
 
   // ================================================================ one bank, built twice
   const flames = createFlames(root);
-  const cylinders = [], camshafts = [];
+  const cylinders = [], camshafts = [], moving = [];
   for (const bank of ['right', 'left']) {
     const s = bank === 'right' ? 1 : -1;
     const B = group();
@@ -231,7 +235,7 @@ export function buildV6() {
       for (const y of [106, 124, 142]) for (const k of [-1, 1]) cast.push(slab(rect(-1.6, -LEN + 4, 1.6, LEN - 4), y - 2, y + 2, 0.7).applyMatrix4(FLIP_Z).translate(k * (W + 1), 0, 0));
       for (const z of [-128, -50.5, 50.5, 128]) for (const k of [-1, 1]) cast.push(alongZ(lathe([[0, -7], [7, -7], [7, 7], [0, 7]], 32)).rotateX(Math.PI / 2).translate(k * W, 160, z));
       // Water inlet, outboard at the front.
-      cast.push(pipe(route([[[W - 2, 116, 132], [W + 16, 116, 132], [W + 26, 109, 132], [W + 36, 99, 132]]], 14), { r: 11, wall: 2.4 }));
+      cast.push(pipe(route([[[W - 2, 139, 132], [W + 16, 139, 132], [WATER_INLET[0] - 14, WATER_INLET[1] + 12, 132], [...WATER_INLET, 132]]], 14), { r: 10.4, wall: 2.2 }));
       // End faces: ribs, core plugs and dowel bosses.
       const plugs = [], studs = [];
       for (const e of [-1, 1]) {
@@ -264,7 +268,7 @@ export function buildV6() {
         for (const x of [-52, 0, 52]) ends.push(slab(rect(x - 2, DECK + 4, x + 2, HEAD_TOP - 4), z0, z1, 0.8));
         for (const x of [-26, 26]) {
           ends.push(barZ(15, z0, z1, { hole: 12, chamfer: 0.8, seg: 48 }).translate(x, 199, 0));
-          caps.push(barZ(12.1, z0 + 1, z1 - 1, { chamfer: 1, seg: 48 }).translate(x, 199, 0));
+          if (e > 0 || x < 0) caps.push(barZ(12.1, z0 + 1, z1 - 1, { chamfer: 1, seg: 48 }).translate(x, 199, 0)); // the fourth opening is the water outlet
         }
       }
       add(g, merge(ends), M.cast); add(g, merge(caps), M.steel);
@@ -292,7 +296,15 @@ export function buildV6() {
       const wrap = (z0, z1, d0, d1) => slab(poly(ccw([...hood(d1), ...hood(d0).reverse()])), z0, z1, 0);
       const end = poly(ccw(hood(0)));
       for (const kind of ['intake', 'exhaust']) end.holes.push(circlePath(...camCentre(kind), 15.4));
-      const list = [wrap(-LEN, LEN, -2.3, 0), slab(end, LEN - 3, LEN + 0.5, 0.6), slab(end, -LEN - 0.5, -LEN + 3, 0.6)];
+      // The fuel pump's roller reaches the right intake camshaft through an opening in the skin.
+      const gap = [FUEL_PUMP.z - 9.6, FUEL_PUMP.z + 9.6], [ix, iy] = camCentre('intake');
+      const skin = s < 0 ? [wrap(-LEN, LEN, -2.3, 0)] : [wrap(-LEN, gap[0], -2.3, 0), wrap(gap[1], LEN, -2.3, 0), ...[-1, 1].map((e) => {
+        const at = (r, q) => [ix + r * Math.cos(q * RAD), iy + r * Math.sin(q * RAD)], edge = PUMP_LEAN - e * 18.2;
+        const keep = (d) => { const l = hood(d), i = l.findIndex(([x, y]) => x < 0 && Math.atan2(y - iy, x - ix) / RAD > edge); return e < 0 ? [...l.slice(i)] : l.slice(0, i); };
+        const [o, n] = [keep(0), keep(-2.3)], [po, pn] = [at(31.8, edge), at(29.5, edge)];
+        return slab(poly(ccw(e < 0 ? [po, ...o, ...n.reverse(), pn] : [...o, po, pn, ...n.reverse()])), ...gap);
+      })];
+      const list = [...skin, slab(end, LEN - 3, LEN + 0.5, 0.6), slab(end, -LEN - 0.5, -LEN + 3, 0.6)];
       // Raised straps over the camshaft bearings, bolted down in the valley and at the flange.
       for (const z of BEARINGS) list.push(wrap(z - 6, z + 6, -0.4, 1.6));
       // Milled ribs: one across at each cylinder, one along each flank.
@@ -350,18 +362,34 @@ export function buildV6() {
       const hole = (pts) => { const q = poly(ccw(pts).reverse()); return new THREE.Path(q.getPoints()); };
       const side = (k, x) => hole([[k * 87, 270], [k * 98, 270], [x + k * 4, 354], [k * 76, 338], [k * 78, 312]]);
       solid.push(arch(145, [side(1, 108), side(-1, -97), hole([[-62, 364], [-34, 343], [-12, 336], [-12, 364]]), hole([[62, 364], [34, 343], [14, 336], [14, 364]])]));
-      solid.push(arch(-143, [circlePath(1.5, 350, 12)]));
+      solid.push(arch(-143, [circlePath(1.5, 350, 12), circlePath(-24, 350, 8)]));
       // Mount bosses, and a web that closes the narrow end.
       const boss = (p, r, z0, z1) => barZ(r, p.z + z0, p.z + z1, { hole: 6.2, chamfer: 1.2, seg: 48 }).translate(p.x, p.y, 0);
       solid.push(boss(LOW, 17, -26, 0), boss(TOP, 17, -26, 0), boss(REAR, 19, 0, 26));
-      const [hi, lo] = beams.map(([p, q]) => p.clone().lerp(q, 0.8));
-      solid.push(sweep(line(hi, lo, 4), () => channel(7, 5, 2.4), up));
+      for (const [p, q] of beams) for (const u of [0.12, 0.24, 0.36, 0.48, 0.6, 0.86]) {
+        const w = 15.5 - 4 * u, c = p.clone().lerp(q, u), d = q.clone().sub(p).setLength(1.4), h = 12 - 3 * u;
+        solid.push(sweep([c.clone().sub(d), c.clone().add(d)], () => [[-w, h - 6.6], [w, h - 6.6], [w, h - 0.8], [-w, h - 0.8]], up));
+      }
+      {
+        // Both beams lie at the same height above the head, so the plate between them is flat.
+        const [a, b] = beams, on = (l, u, k) => { const p = l[0].clone().lerp(l[1], u); return [p.x + k * 5, -p.z]; }, y = (REAR.y + TOP.y) / 2;
+        const web = poly(ccw([on(b, 0.66, 0), on(b, 0.96, 0), on(a, 0.96, 0), on(a, 0.66, 0), [2, -a[0].clone().lerp(a[1], 0.7).z]]));
+        const c = beams.map((l) => l[0].clone().lerp(l[1], 0.8)), mid = c[0].clone().add(c[1]).multiplyScalar(0.5);
+        web.holes.push(circlePath(mid.x, -mid.z, 9));
+        solid.push(slab(web, y - 3, y + 3, 1).applyMatrix4(FLIP_Z));
+        solid.push(slab(new THREE.Shape().absarc(0, 0, 13, 0, TAU), y - 5, y + 5, 1).applyMatrix4(new THREE.Matrix4().makeRotationX(-Math.PI / 2)).translate(mid.x, 0, mid.z));
+      }
       const heads = [];
       for (const [p, q] of beams) for (const z of [145, -143]) {
         const c = p.clone().lerp(q, (p.z - z) / (p.z - q.z));
-        for (const dx of [-5, 5]) heads.push(merge([hex(3.4, 0, 9), new THREE.CylinderGeometry(4.6, 4.6, 1.2, 28).translate(0, 0.5, 0)]).translate(c.x + dx, c.y + 5.4, z));
+        for (const dx of [-7, 7]) heads.push(merge([hex(4.4, 0, 9), new THREE.CylinderGeometry(6, 6, 1.4, 28).translate(0, 0.6, 0)]).translate(c.x + dx, c.y + 3.4, z));
       }
       for (const z of [145, -143]) heads.push(hex(4, 214, 222.4).translate(-97, 0, z));
+      // Large bolts hold the arches to the ends of the head.
+      for (const [e, x, y] of [[1, 99, 256], [1, -99, 236], [1, -99, 258], [-1, 97, 256], [-1, -99, 236], [-1, -96, 260]]) {
+        const z = e > 0 ? 151 : -149;
+        heads.push(merge([hex(4.6, 1, 6.4), new THREE.CylinderGeometry(6.6, 6.6, 1.6, 32).translate(0, 0.8, 0)]).rotateX((e * Math.PI) / 2).translate(x, y, z));
+      }
       add(g, merge(solid), M.frame, 'sideFrames');
       add(g, merge(heads), M.steel);
     }
@@ -382,6 +410,7 @@ export function buildV6() {
       add(g, merge([...lobes, barZ(11.5, -LEN + 1, nose, { hole: 6.5 })]), M.cam, 'lobes');
       add(g, merge([-145, -50.5, 50.5, 145].map((z) => barZ(14.6, z - 5.6, z + 5.6, { chamfer: 0.5 }))), M.journal);
       camshafts.push(cam);
+      if (s > 0 && kind === 'intake') moving.push(buildFuelPump(rig, B, cam, camCentre('intake'), along));
       add(part('fingers', along(0, 345), frame), merge(ROWS.map((z) => barZ(3.5, -32, 32).translate(TRAIN.pivot[0], TRAIN.pivot[1], z))), M.steel);
     }
 
@@ -432,8 +461,8 @@ export function buildV6() {
       const main = route([[[x, y, 104], [x, y, -88]], [[x, y, -88], [x, y, -112], [1.5, 350, -106], [1.5, 350, -132]], [[1.5, 350, -132], [1.5, 350, -166]]], 14);
       const soft = [pipe(main, { r: (u) => 3.4 + 1.6 * u, wall: 1, side: [0, 1, 0], seg: 20 })], plugs = [];
       for (const z of ROWS) {
-        soft.push(pipe(route([[[x, y, z - 6], [x, y, z - 24], [16, VALLEY + 10, z - 39], [1.4, VALLEY + 10, z - 34]]], 12), { r: 2.4, wall: 0.8, side: [0, 1, 0], seg: 14 }));
-        plugs.push(new THREE.BoxGeometry(10.5, 9.5, 9).translate(1.4, VALLEY + 10, z - 32));
+        soft.push(pipe(route([[[x, y, z - 6], [x, y, z - 22], [x - 2, VALLEY + 10, z - 30.5], [6, VALLEY + 10, z - 30.5]]], 12), { r: 2.4, wall: 0.8, side: [0, 1, 0], seg: 14 }));
+        plugs.push(new THREE.BoxGeometry(10.5, 9.5, 5.6).translate(1.4, VALLEY + 10, z - 30.8));
       }
       for (const z of [70, -31]) plugs.push(new THREE.BoxGeometry(12, 11, 5).translate(x, y - 0.5, z)); // clips
       add(g, merge([...soft, ...plugs]), M.rubber, 'loom');
@@ -527,7 +556,9 @@ export function buildV6() {
     const soft = [], hard = [], clamps = [];
     for (const k of [-1, 1]) {
       const run = route([[[k * 78, 302, -112], [k * 92, 302, -166], [k * 112, 302, -197], [k * 130, 262, -197]], [[k * 130, 262, -197], [k * 148, 222, -197], [k * 172, 192, -197], [k * 206, 178, -197]]], 24);
-      hard.push(pipe(run, { r: 22, wall: 2, side: [0, 0, 1], seg: 44 }));
+      // The throttle sits where the two halves meet.
+      const cut = run.findIndex((p) => Math.abs(p.x - k * 130) < 1e-6), clear = (p) => p.distanceTo(run[cut]) > 13.4;
+      for (const half of [run.slice(0, cut).filter(clear), run.slice(cut).filter(clear)]) hard.push(pipe(half, { r: 22, wall: 2, side: [0, 0, 1], seg: 44 }));
       const out = run.at(-1), dir = out.clone().sub(run.at(-3)).normalize(), at = (d) => out.clone().addScaledVector(dir, d).toArray();
       soft.push(pipe(route([[at(-12), at(26)]]), { r: 25.5, wall: 3.2, seg: 44 }));
       for (const d of [-7, 19]) clamps.push(pipe(route([[at(d), at(d + 5)]]), { r: 27, wall: 1.6, seg: 44 }));
@@ -550,14 +581,17 @@ export function buildV6() {
     const face = poly(outline(7));
     face.holes.push(circlePath(0, 0, 16));
     const solid = [slab(ring(7, 3.4), 165, 184.5), slab(face, 183.5, 187.2, 1.4), slab(ring(14.5, 5), 165, 169.5, 0.8)];
-    // Bearing bosses, ribs along the gear chain, and the seal around the crank's nose.
-    for (const q of GEARS) if (q.id !== 'crank') solid.push(barZ(q.teeth > 40 ? 17 : 12, 186.5, 190.5, { hole: q.teeth > 40 ? 9 : 0, chamfer: 1, seg: 56 }).translate(q.x, q.y, 0));
-    for (const q of GEARS) if (q.meshes) {
-      const p = GEARS.find((o) => o.id === q.meshes), l = Math.hypot(q.x - p.x, q.y - p.y), trim = p.id === 'crank' ? 25 : 10;
-      solid.push(slab(rect(trim, -1.8, l - 10, 1.8), 186.6, 189.4, 0.8).rotateZ(Math.atan2(q.y - p.y, q.x - p.x)).translate(p.x, p.y, 0));
+    // One raised dome over every gear, with a bearing boss and ribs like spokes, and the seal around the crank's nose.
+    const domes = (o) => contour((x, y) => { let d = Infinity; for (const q of GEARS) if (q.id !== 'crank') d = melt(d, Math.hypot(x - q.x, y - q.y) - round(q) - o, 5); return Math.max(d, 30 - Math.hypot(x, y)); }, [-310, -90, 310, 320], 4);
+    for (const l of domes(-5)) if (THREE.ShapeUtils.area(l.map(([x, y]) => ({ x, y }))) > 60) solid.push(slab(poly(l), 186.6, 189.4, 1.3));
+    for (const q of GEARS) if (q.id !== 'crank') {
+      const big = q.teeth > 40, R = round(q) - 5, hub = big ? 17 : 11, n = big ? 8 : 6;
+      solid.push(barZ(hub, 189, big ? 191.4 : 192.6, { hole: big ? 9 : 0, chamfer: 1, seg: 36 }).translate(q.x, q.y, 0));
+      solid.push(barZ(R - 1.5, 189, 191.2, { hole: R - 5, chamfer: 0.7, seg: 48 }).translate(q.x, q.y, 0));
+      for (let i = 0; i < n; i++) solid.push(slab(rect(hub - 1, -1.2, R - 4, 1.2), 189, 191, 0).rotateZ(((i + 0.5) / n) * TAU + (q.x < 0 ? Math.PI / n : 0)).translate(q.x, q.y, 0));
     }
-    solid.push(barZ(26, 186.5, 192, { hole: 16, chamfer: 1.4, seg: 72 }));
-    add(g, merge(solid), M.cast, 'frontCover');
+    solid.push(barZ(26, 186.5, 193, { hole: 16, chamfer: 1.4, seg: 72 }), barZ(33, 186.5, 189.4, { hole: 25, chamfer: 1, seg: 72 }));
+    add(g, merge(solid), M.cover, 'frontCover');
     const rim = outline(10.6), bolts = [];
     let gone = 20;
     rim.forEach((p, i) => {
@@ -566,7 +600,9 @@ export function buildV6() {
       if (gone > 40) { gone = 0; bolts.push([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]); }
     });
     add(g, merge([...bolts.map(([x, y]) => merge([new THREE.CylinderGeometry(3, 3, 5, 6).translate(0, 3.6, 0), new THREE.CylinderGeometry(4.2, 4.2, 1.2, 24).translate(0, 0.6, 0)]).rotateX(Math.PI / 2).translate(x, y, 169.5)),
-      ...Array.from({ length: 6 }, (_, i) => new THREE.CylinderGeometry(2.4, 2.4, 3, 6).rotateX(Math.PI / 2).translate(21 * Math.cos((i * TAU) / 6), 21 * Math.sin((i * TAU) / 6), 193.2))]), M.steel);
+      ...Array.from({ length: 6 }, (_, i) => new THREE.CylinderGeometry(2.4, 2.4, 3, 6).rotateX(Math.PI / 2).translate(21 * Math.cos((i * TAU) / 6), 21 * Math.sin((i * TAU) / 6), 194.2)),
+      // Three small screws close the bearing of every idler.
+      ...GEARS.filter((q) => q.id.includes('idler')).flatMap((q) => [90, 210, 330].map((d) => barZ(1.7, 192.2, 194, { chamfer: 0.3, seg: 6 }).translate(q.x + 7 * Math.cos(d * RAD), q.y + 7 * Math.sin(d * RAD), 0)))]), M.steel);
     // Cam position sensors in the two upper bosses of each side.
     const sensors = GEARS.filter((q) => q.teeth > 40).map((q) => merge([barZ(8.6, 180, 194, { chamfer: 0.8, seg: 36 }), new THREE.BoxGeometry(9, 15, 6).translate(0, 5, 196)]).translate(q.x, q.y, 0));
     add(g, merge(sensors), M.rubber);
@@ -579,7 +615,7 @@ export function buildV6() {
     const arm = (p, q, w0, w1, h0, h1) => solid.push(sweep(Array.from({ length: 9 }, (_, i) => vec(...p).lerp(vec(...q), i / 8)), (u) => section(w0 + (w1 - w0) * u, h0 + (h1 - h0) * u)));
     for (const k of [-1, 1]) {
       const [fx, fy, fz] = MOUNTS.front[0], [rx, ry, rz] = MOUNTS.rear[0];
-      arm([k * 93, -3, 153], [k * fx, fy + 6, fz - 13], 8, 11, 6, 5); arm([k * 72, -63, 153], [k * fx, fy - 5, fz - 13], 9, 11, 5, 5);
+      arm([k * 93, -3, 156], [k * fx, fy + 6, fz - 13], 8, 11, 6, 5); arm([k * 72, -63, 156], [k * fx, fy - 5, fz - 13], 9, 11, 5, 5);
       solid.push(slab(poly(ccw([[k * 214, -48], [k * 214, -65], [k * 262, -68], [k * 262, -58]])), 176, 184, 1));
       solid.push(barZ(16, fz - 26, fz, { hole: 6.2, chamfer: 1.2, seg: 48 }).translate(k * fx, fy, 0));
       arm([k * 86, -22, -156], [k * rx, ry + 4, rz + 14], 8, 9, 7, 6); arm([k * 66, -62, -156], [k * rx, ry - 3, rz + 14], 8, 9, 5, 6);
@@ -591,41 +627,9 @@ export function buildV6() {
     add(g, merge(solid), M.frame, 'brackets'); add(g, merge(steel), M.steel, 'studs');
   }
 
-  // ================================================================ pumps: one shaft line low on each side
-  const [PX, PY] = PUMP;
-  for (const k of [-1, 1]) {
-    const w = part('waterPumps', vec(k * 200, -120, 110)), o = part('oilPumps', vec(k * 200, -150, -40));
-    const on = (geo) => geo.translate(k * PX, PY, 0);
-    // Water: a small volute that feeds its own cylinder bank.
-    const zi = 132 - k * V6.rodOffset, inlet = toEngine(k > 0 ? 'right' : 'left', [W + 36, 99, 0]);
-    add(w, merge([
-      on(alongZ(lathe([[0, 62], [24, 62], [28, 66], [31, 72], [31, 88], [27, 93], [16, 95], [16, 118], [0, 118]], 72))),
-      // Drive case: the pumps take their motion from gears inside the crankcase, which are not drawn.
-      slab(poly(ccw([[k * 84, -62], [k * 118, -62], [k * (PX + 12), PY - 14], [k * (PX + 18), PY], [k * (PX + 12), PY + 14], [k * 118, PY + 18], [k * 92, PY + 22]])), 100, 121, 2),
-      pipe(route([[[k * (PX + 22), PY - 6, 80], [k * (PX + 40), PY - 8, 80], [k * (PX + 56), PY - 12, 80], [k * (PX + 78), PY - 14, 80]]], 14), { r: 13, wall: 2 }),
-    ]), M.cast, 'waterPumps');
-    add(w, merge([
-      pipe(route([[[k * (PX + 17), PY + 8, 82], [k * (PX + 26), PY + 14, 96], [inlet[0] + k * 3, inlet[1] - 14, zi], [inlet[0], inlet[1] + 1.5, zi]]], 20), { r: 10, wall: 2, seg: 32 }),
-      pipe(route([[[k * (PX + 70), PY - 13.4, 80], [k * (PX + 96), PY - 15.4, 80]]]), { r: 16, wall: 2.8, seg: 36 }),
-    ]), M.rubber, 'waterHoses');
-    add(w, pipe(route([[[k * (PX + 73), PY - 13.6, 80], [k * (PX + 77), PY - 13.9, 80]]]), { r: 17.4, wall: 1.4, seg: 36 }), M.steel);
-    // Oil: scavenge and pressure stages stacked on the same shaft, tied together by long bolts.
-    const stages = k > 0 ? 5 : 3, end = 60 - stages * 27, list = [on(barZ(9, end - 6, 64, { seg: 32 }))], hoses = [], ends = [];
-    for (let i = 0; i < stages; i++) {
-      const z = 60 - i * 27;
-      list.push(on(barZ(22, z - 24, z - 1, { chamfer: 1.4, seg: 60 })), on(barZ(25, z - 27, z - 23, { chamfer: 0.8, seg: 60 })));
-      list.push(on(slab(rect(-9, 16, 9, 25), z - 19, z - 6, 1.2)));
-      const zz = z - 12.5;
-      hoses.push(pipe(route([[[k * (PX - 6), PY - 19, zz], [k * (PX - 10), PY - 32, zz], [k * 96, PY - 24, zz], [k * 82, PY - 10, zz]]], 14), { r: 6.4, wall: 1.4, seg: 24 }));
-      ends.push(new THREE.CylinderGeometry(8.4, 8.4, 6, 6).translate(k * (PX - 6.4), PY - 21, zz));
-    }
-    const ties = [45, 135, 225, 315].map((a) => on(barZ(2.6, end - 5, 63, { chamfer: 0.4, seg: 16 }).translate(23.4 * Math.cos(a * RAD), 23.4 * Math.sin(a * RAD), 0)));
-    add(o, merge(list), M.billet, 'oilPumps'); add(o, merge(hoses), M.hose, 'oilHoses'); add(o, merge(ends), M.fitting); add(o, merge(ties), M.bolt);
-    if (k < 0) { // oil filter behind the shorter stack
-      add(o, on(alongZ(lathe([[0, -134], [18, -134], [22, -130], [22, -38], [24, -36], [24, -30], [0, -30]], 60))), M.billet);
-      add(o, on(barZ(9, -30, end - 5, { seg: 32 })), M.steel);
-    }
-  }
+  // ================================================================ pumps, pipes, cables and sensors
+  moving.push(buildPumps(rig, crank));
+  buildPlumbing(rig);
   // Oil to and from the turbo bearings.
   {
     const g = part('oilPumps', vec(0, -60, -60));
@@ -643,8 +647,8 @@ export function buildV6() {
     for (const q of cams) {
       const k = Math.sign(q.x), inner = q.id.endsWith('intake'), y = q.y + 11;
       soft.push(pipe(route([
-        [[q.x, y, 197], [q.x, y + 26, 200], [q.x - k * (inner ? 14 : 30), y + (inner ? 24 : 40), 196], [q.x - k * (inner ? 34 : 60), y + (inner ? 6 : 34), 194]],
-        [[q.x - k * (inner ? 34 : 60), y + (inner ? 6 : 34), 194], [q.x - k * (inner ? 60 : 96), y - (inner ? 18 : -22), 192], [k * (inner ? 92 : 80), inner ? 216 : 226, 186], [k * 47, inner ? 206 : 216, 172]],
+        [[q.x, y, 197], [q.x, y + 26, 197], [q.x - k * (inner ? 14 : 30), y + (inner ? 24 : 40), 197], [q.x - k * (inner ? 34 : 60), y + (inner ? 6 : 34), 196.6]],
+        [[q.x - k * (inner ? 34 : 60), y + (inner ? 6 : 34), 196.6], [q.x - k * (inner ? 60 : 96), y - (inner ? 18 : -22), 196], [k * (inner ? 92 : 80), inner ? 216 : 226, 186], [k * 47, inner ? 206 : 216, 172]],
       ], 16), { r: 2.8, wall: 0.8, side: [0, 0, 1], seg: 14 }));
       ends.push(new THREE.CylinderGeometry(4.6, 4.6, 12, 24).rotateZ(Math.PI / 2).translate(k * 43, inner ? 206 : 216, 172));
     }
@@ -654,15 +658,6 @@ export function buildV6() {
     for (const x of [-24, -8, 8, 24]) ends.push(barZ(5.6, 183, 191, { chamfer: 0.8, seg: 30 }).translate(x, 211, 0));
     add(g, merge(soft), M.rubber, 'frontLoom'); add(g, merge(ends), M.fitting);
   }
-  // High-pressure fuel pump in the front of the V.
-  {
-    const g = part('fuelSystem', vec(0, 190, 60));
-    const [rx, ry] = toEngine('right', [-121, 180]);
-    add(g, merge([barZ(19, 96, 140, { chamfer: 2, seg: 64 }), barZ(13, 140, 158, { chamfer: 1, seg: 48 }),
-      slab(poly([[-34, -6], [34, -6], [24, 24], [-24, 24]]), 128, 134, 1).translate(0, -28, 0), new THREE.CylinderGeometry(9, 11, 18, 40).translate(0, 22, 114)]).translate(0, 146, 0), M.billet, 'fuelPump');
-    add(g, merge([-1, 1].map((k) => pipe(route([[[k * 17, 152, 118], [k * 36, 158, 118], [k * rx, ry - 18, 158], [k * rx, ry, 128 - k * V6.rodOffset]]], 18), { r: 3.6, wall: 1, seg: 18 }))), M.steel, 'fuelLines');
-  }
-
   // ================================================================ turbocharger
   const [TX, TY] = TURBO.axis, ZC = TURBO.compressorRear, ZT = ZC - TURBO.gap;
   const at = (g) => g.translate(TX, TY, 0);
@@ -817,6 +812,7 @@ export function buildV6() {
     for (const cam of camshafts) cam.rotation.z = camAngle(deg) * RAD;
     for (const { g, spec } of gears) g.rotation.z = (spec.phase - spec.turn * deg) * RAD;
     wheel.rotation.z = TURBO.crankRatio * deg * RAD;
+    for (const move of moving) move(deg);
     flames.begin();
     for (const c of cylinders) {
       const a = cycleAngle(c.id, deg), rad = a * RAD;

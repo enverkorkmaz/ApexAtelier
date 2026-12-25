@@ -21,7 +21,7 @@ export function createRig(name) {
     return g;
   };
   const add = (g, geometry, material, name = '') => {
-    const m = new THREE.Mesh(geometry, material);
+    const m = new THREE.Mesh(geometry.index ? geometry.toNonIndexed() : geometry, material);
     m.name = name;
     m.castShadow = m.receiveShadow = true;
     g.add(m);

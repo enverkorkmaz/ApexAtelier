@@ -80,5 +80,15 @@ outboard (exhaust side) in BOTH banks, so the left bank is a mirror image. Banks
   every crank angle. No two gears that do not mesh may overlap (outside radius = pitch radius + module).
   Cam gears are '<bank>-intake' and '<bank>-exhaust', turn at half crank speed, and sit on the camshaft
   axes. In the bank frame the exhaust cam turns counter-clockwise and the intake cam clockwise.
+- `meshed(gear, id, teeth, [x, y])` -> a gear placed there, turned so that its teeth meet the gaps of `gear`.
 - In the left bank's mirrored frame the crank turns the other way: the pin is at (-r sin a, r cos a) and the rod
   angle is -rodAngle(a), with a = cycleAngle. Heights, valves and cams need no change.
+
+## pumps.js
+- `PUMP_AXIS` [x, y] of the pumps' shaft line, right side; the left mirrors x. `PUMP_MODULE`, `PUMP_GEARS` (same fields as
+  `GEARS`: 'pump-crank', 'pump-<side>-idler', 'pump-<side>') and `PUMP_RATIO`, pump speed against the crank.
+- `GEROTOR` `{ inner, outer, eccentricity, pitch, tooth, ringDia, thick }`: the inner rotor turns on the origin, the ring on
+  [-eccentricity, 0]. `innerRotor(n)` -> outline points. `ringHollow(x, y)` -> negative inside the ring's hollow, seen from the
+  ring's centre. `rotorAngles(shaftDeg)` -> `{ inner, ring }`. The rotor touches the ring at every angle and never enters it.
+- `FUEL_PUMP` `{ lobes, lift, near, roller, z }`, `plungerHeight(angle)` -> roller centre above the camshaft axis, and
+  `fuelLobe(n)` -> the cam outline that produces it.

@@ -21,6 +21,8 @@ const PATTERN = [
    if (k < 2.) { return .5 + .5 * sin(fract(w.x) * 3.1416); } return .35 * sin(fract(w.y) * 3.1416);`,
   'return vnoise(p * 4.);',
   'return vnoise(p * .16) * .7 + vnoise(p * .4) * .3;',
+  `let w = vec2f(p.x + p.y, p.z) / 5.; let s = floor(w.x) + floor(w.y); let k = s - 4. * floor(s / 4.);
+   if (k < 2.) { return .55 + .45 * sin(fract(w.x) * 3.1416); } return .4 * sin(fract(w.y) * 3.1416);`,
 ];
 // Embossed foil, see ../materials.js. s is mm along and around the pipe.
 const dimple = wgslFn(`
@@ -55,6 +57,7 @@ fn slope${finish}(p: vec3f, keep: f32) -> vec4f {
 fn tint${finish}(base: vec3f, p: vec3f, d: f32, wear: f32, keep: f32, grime: f32) -> vec3f {
   var c = base * (1. - grime * wear);
   ${finish === 6 ? 'c *= .55 + .9 * d * keep;' : ''}
+  ${finish === 9 ? 'c *= 1. + 1.25 * (d - .5) * keep;' : ''}
   ${finish === 7 ? `c *= mix(vec3f(1.04,1.,.95), vec3f(.88,.91,.97), smoothstep(.3, .7, vnoise(p * .012 + 3.)));` : ''}
   return c;
 }`, [noise]);
@@ -80,6 +83,7 @@ export function toNode(m) {
     n.colorNode = vec4(tint({ base: materialColor, p, d, wear, keep, grime }), 1);
     let rough = uniform(m.roughness).add(d.sub(0.5).mul(0.1).mul(keep)).add(wear.sub(0.5).mul(grime).mul(1.6)).clamp(0.06, 1);
     if (spec.finish === 6) rough = rough.add(float(0.5).sub(d).mul(0.25).mul(keep));
+    if (spec.finish === 9) rough = rough.add(float(0.5).sub(d).mul(0.3).mul(keep));
     n.roughnessNode = rough;
     if (spec.finish === 8) {
       const at = uv().toVar(), near = float(1).sub(fwidth(at).length().mul(spec.finest).smoothstep(0.2, 0.5)).toVar();

@@ -91,6 +91,12 @@ function idlers(target) {
   return walk(lo, Math.atan2(target[1], target[0]) - Math.atan2(end[1], end[0])).slice(0, 4);
 }
 
+/** A gear placed at [x, y] and turned so that its teeth meet the gaps of gear `a` on the line of centres. */
+export const meshed = (a, id, teeth, [x, y]) => {
+  const line = Math.atan2(y - a.y, x - a.x) / RAD, fa = ((line - a.phase) * a.teeth) / 360;
+  return { id, teeth, x, y, turn: (-a.turn * a.teeth) / teeth, phase: line + 180 - ((0.5 - fa) * 360) / teeth, meshes: a.id };
+};
+
 /**
  * Gears in the engine frame: { id, teeth, x, y, turn, phase, meshes }.
  * turn is the signed ratio to the crank (+ is clockwise seen from the front, like the crank).
@@ -98,13 +104,7 @@ function idlers(target) {
  */
 export const GEARS = (() => {
   const list = [{ id: 'crank', teeth: CRANK_TEETH, x: 0, y: 0, turn: 1, phase: 0, meshes: null }];
-  const mesh = (id, teeth, [x, y], from) => {
-    const a = list.find((g) => g.id === from), line = Math.atan2(y - a.y, x - a.x) / RAD;
-    // Teeth of one gear must meet gaps of the other on the line of centres.
-    const fa = ((line - a.phase) * a.teeth) / 360;
-    const phase = line + 180 - ((0.5 - fa) * 360) / teeth;
-    list.push({ id, teeth, x, y, turn: (-a.turn * a.teeth) / teeth, phase, meshes: from });
-  };
+  const mesh = (id, teeth, at, from) => list.push(meshed(list.find((g) => g.id === from), id, teeth, at));
   for (const bank of ['right', 'left']) {
     // The driven cam differs per bank because the cams must open their valves turning the right way.
     const first = bank === 'right' ? 'exhaust' : 'intake', second = bank === 'right' ? 'intake' : 'exhaust';

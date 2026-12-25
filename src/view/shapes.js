@@ -183,6 +183,18 @@ export const vessel = (f, wall, n = 48, m = 64) => {
   return smooth(merge([skin(0), inner], ['position']), 0.6);
 };
 
+/** Fewer points on a closed loop, none of the dropped ones further than `tol` from the new outline. */
+const thin = (loop, tol) => {
+  const off = (p, a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); return l ? Math.abs((p[0] - a[0]) * (b[1] - a[1]) - (p[1] - a[1]) * (b[0] - a[0])) / l : Math.hypot(p[0] - a[0], p[1] - a[1]); };
+  const walk = (i, j) => {
+    let worst = tol, at = -1;
+    for (let q = i + 1; q < j; q++) { const d = off(loop[q], loop[i], loop[j % loop.length]); if (d > worst) { worst = d; at = q; } }
+    return at < 0 ? [loop[i]] : [...walk(i, at), ...walk(at, j)];
+  };
+  const half = loop.length >> 1;
+  return [...walk(0, half), ...walk(half, loop.length)];
+};
+
 /** Outlines of the region where f(x, y) < 0, by marching squares. Returns closed loops of [x, y], longest first. */
 export const contour = (f, [x0, y0, x1, y1], step = 3) => {
   const nx = Math.ceil((x1 - x0) / step), ny = Math.ceil((y1 - y0) / step), next = new Map();
@@ -202,11 +214,7 @@ export const contour = (f, [x0, y0, x1, y1], step = 3) => {
   while (next.size) {
     const loop = []; let id = next.keys().next().value;
     while (next.has(id)) { const q = next.get(id); next.delete(id); loop.push(q.p); id = q.to; }
-    // Drop points that lie on a straight line.
-    loops.push(loop.filter((q, i) => {
-      const a = loop.at(i - 1), b = loop[(i + 1) % loop.length];
-      return Math.abs((q[0] - a[0]) * (b[1] - a[1]) - (q[1] - a[1]) * (b[0] - a[0])) > 0.02 * Math.hypot(b[0] - a[0], b[1] - a[1]);
-    }));
+    loops.push(thin(loop, 0.012));
   }
   return loops.sort((a, b) => b.length - a.length);
 };
@@ -252,6 +260,15 @@ export const pipe = (pts, { r, wall = 1.5, side = [0, 0, 1], seg = 40, spread = 
   });
   return shell(outer, inner, false, (i, j) => [along[i], around[i][j]]);
 };
+
+/** Cable or small pipe that runs smoothly through all the given points. */
+export const tube = (pts, r, { wall = Math.min(1, r / 3), seg = 14, per = 9 } = {}) => {
+  const v = pts.map((p) => new THREE.Vector3(...p)), t = v[1].clone().sub(v[0]).normalize(), a = [Math.abs(t.x), Math.abs(t.y), Math.abs(t.z)];
+  const line = new THREE.CatmullRomCurve3(v, false, 'centripetal').getPoints((v.length - 1) * per);
+  return pipe(line, { r, wall, seg, side: [0, 1, 2].map((i) => (i === a.indexOf(Math.min(...a)) ? 1 : 0)) });
+};
+/** Move a shape built around the origin's Y axis so that it starts at `from` and points along `dir`. */
+export const aim = (g, from, dir) => g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...dir).normalize())).translate(...from);
 
 /** Thin closed blade: mid(s, t) -> [r, z, theta]; swept along s, hub to tip along t. */
 export const blade = (mid, thick, turn, n = 22, m = 6) => {

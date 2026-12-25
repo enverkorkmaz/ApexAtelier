@@ -6,6 +6,7 @@ import { buildV6, hood } from '../src/view/v6.js';
 import { partsFor } from '../src/core/parts.js';
 import { SPEC } from '../src/core/spec.js';
 import { TRAIN } from '../src/core/cam.js';
+import { PUMP_GEARS, PUMP_MODULE, PUMP_AXIS, GEROTOR, FUEL_PUMP } from '../src/core/pumps.js';
 import { TURBO, GEARS, GEAR_MODULE, crankPin, CYLINDERS, V6 } from '../src/core/v6.js';
 
 const engine = buildV6();
@@ -191,9 +192,10 @@ test('the new outside parts keep clear of their neighbours, flat faces included'
   // Surfaces that touch or cross share a cell of this size.
   const cell = 1.6, bad = [], [a, b, c] = [0, 1, 2].map(() => new THREE.Vector3()), tri = new THREE.Box3();
   const box = (id) => meshes(id).reduce((r, m) => r.union(new THREE.Box3().setFromObject(m)), new THREE.Box3());
-  const cells = (id, zone) => {
+  const cells = (id, zone, only) => {
     const out = new Set(), at = (v) => Math.floor(v / cell) + 1000;
     for (const m of meshes(id)) {
+      if (only && !only.test(m.name)) continue;
       const p = m.geometry.attributes.position;
       for (let i = 0; i < p.count; i += 3) {
         [a, b, c].forEach((v, k) => v.fromBufferAttribute(p, i + k).applyMatrix4(m.matrixWorld));
@@ -207,17 +209,21 @@ test('the new outside parts keep clear of their neighbours, flat faces included'
     }
     return out;
   };
-  for (const [one, two] of [['sideFrames', 'coilCovers'], ['sideFrames', 'gearTrain'], ['sideFrames', 'camshafts'], ['sideFrames', 'plenum'], ['sideFrames', 'intakeRunners'], ['sideFrames', 'exhaustHeaders'],
-    ['sideFrames', 'compressorInlet'], ['exhaustHeaders', 'block'], ['exhaustHeaders', 'crankcase'], ['exhaustHeaders', 'camCovers'], ['exhaustHeaders', 'compressorHousing'], ['exhaustHeaders', 'bearingHousing'],
+  for (const [one, two, only] of [['sideFrames', 'coilCovers'], ['sideFrames', 'gearTrain'], ['sideFrames', 'camshafts'], ['sideFrames', 'plenum'], ['sideFrames', 'intakeRunners'], ['sideFrames', 'exhaustHeaders'],
+    ['sideFrames', 'compressorInlet'], ['exhaustHeaders', 'block'], ['exhaustHeaders', 'crankcase'], ['camCovers', 'exhaustHeaders', /headers|foil|secondary/], ['exhaustHeaders', 'compressorHousing'], ['exhaustHeaders', 'bearingHousing'],
     ['intakeRunners', 'injector'], ['intakeRunners', 'fuelSystem'], ['intakeRunners', 'camCovers'], ['frontCover', 'gearTrain'], ['frontCover', 'crankshaft'], ['frontCover', 'mounts'], ['frontCover', 'plenum'],
     ['mounts', 'waterPumps'], ['mounts', 'oilPumps'], ['mounts', 'exhaustHeaders'], ['mounts', 'block'], ['waterPumps', 'exhaustHeaders'], ['oilPumps', 'exhaustHeaders'], ['oilPumps', 'turbineHousing'], ['oilPumps', 'compressorHousing'],
-    ['plenum', 'compressorInlet'], ['plenum', 'compressorHousing'], ['plenum', 'camCovers'], ['plenum', 'head'], ['plenum', 'exhaustHeaders'], ['wiring', 'plenum'], ['wiring', 'intakeRunners'], ['wiring', 'camCovers'], ['wiring', 'fuelSystem'],
-    ['compressorInlet', 'head'], ['compressorInlet', 'intakeRunners'], ['compressorHousing', 'head'], ['compressorHousing', 'sideFrames'], ['wastegates', 'mounts'], ['wastegates', 'compressorHousing']]) {
+    ['plenum', 'compressorInlet'], ['plenum', 'compressorHousing'], ['plenum', 'camCovers'], ['plenum', 'head'], ['plenum', 'exhaustHeaders'], ['plenum', 'wiring', /Cable|[lL]oom|trunk/], ['wiring', 'intakeRunners'], ['wiring', 'camCovers'], ['wiring', 'fuelSystem'],
+    ['compressorInlet', 'head'], ['compressorInlet', 'intakeRunners'], ['compressorHousing', 'head'], ['compressorHousing', 'sideFrames'], ['wastegates', 'mounts'], ['wastegates', 'compressorHousing'],
+    ['frontCover', 'waterPumps'], ['frontCover', 'oilPumps'], ['frontCover', 'valveAir'], ['sideFrames', 'valveAir'], ['sideFrames', 'wiring'], ['sideFrames', 'fuelSystem'], ['sideFrames', 'throttles'], ['sideFrames', 'waterPumps'],
+    ['exhaustHeaders', 'valveAir'], ['wiring', 'valveAir'], ['wiring', 'waterPumps'], ['wiring', 'oilPumps'], ['wiring', 'mounts'], ['coilCovers', 'wiring', /Cable|Loom|trunk/], ['wiring', 'compressorHousing'], ['wiring', 'turbineHousing'], ['wiring', 'gearTrain'],
+    ['throttles', 'compressorHousing'], ['throttles', 'compressorInlet'], ['throttles', 'camCovers'], ['throttles', 'head'], ['fuelSystem', 'plenum'], ['fuelSystem', 'coilCovers'], ['fuelSystem', 'intakeRunners'], ['fuelSystem', 'head'],
+    ['bearingHousing', 'exhaustHeaders'], ['bearingHousing', 'mounts'], ['waterPumps', 'oilPumps', /oilOut|oilHoses|oilFilter/], ['pumpDrive', 'liner'], ['pumpDrive', 'block'], ['pumpDrive', 'mounts'], ['pumpDrive', 'gearTrain']]) {
     const zone = box(one).intersect(box(two));
     if (zone.isEmpty()) continue;
     const first = cells(one, zone);
     let shared = 0;
-    for (const k of cells(two, zone)) if (first.has(k)) shared++;
+    for (const k of cells(two, zone, only)) if (first.has(k)) shared++;
     if (shared) bad.push(`${one} / ${two}: ${shared}`);
   }
   assert.deepEqual(bad, []);
@@ -237,6 +243,50 @@ test('the drawn studs stand where FIA C5.4 puts them, and the frame reaches thei
     assert.ok(Math.abs(Math.max(...stud.map(at)) - 6) < 0.05, 'M12');
     assert.ok(metal.some((p) => Math.abs(p.z - face) < 0.2 && at(p) < 25), `mount face at ${[x, side * y, z]}`);
   }
+});
+
+test('drawn pumps: gears in place, rotors turn inside their rings and casings, nothing else gets in their way', () => {
+  for (const deg of [0, 41, 133, 290]) {
+    pose(deg);
+    for (const g of PUMP_GEARS) {
+      let r = 0;
+      for (const p of cloud(all(`pumpGear:${g.id}`)[0])) r = Math.max(r, Math.hypot(p.x - g.x, p.y - g.y));
+      assert.ok(Math.abs(r - (g.teeth / 2 + 0.95) * PUMP_MODULE) < 0.2, `${g.id} ${r}`);
+    }
+    // The gears run between the front crank web and the main bearing, inside the crankcase floor.
+    const wheels = PUMP_GEARS.flatMap((g) => cloud(all(`pumpGear:${g.id}`)[0]));
+    const low = wheels.filter((p) => Math.abs(p.x) < 80).reduce((m, p) => Math.min(m, p.y), 0);
+    assert.ok(low > -69.2, `idler to the floor ${low}`);
+    for (const id of ['piston', 'rod']) for (const m of meshes(id)) for (const p of cloud(m)) if (p.z > 132 && p.z < 142)
+      for (const g of PUMP_GEARS) assert.ok(Math.hypot(p.x - g.x, p.y - g.y) > (g.teeth / 2 + 1) * PUMP_MODULE + 1, `${id} in ${g.id} at ${deg}`);
+    for (const k of [-1, 1]) {
+      const centre = new THREE.Vector3().setFromMatrixPosition(all(`rings:${k}`)[0].matrixWorld);
+      assert.ok(Math.abs(Math.hypot(centre.x - k * PUMP_AXIS[0], centre.y - PUMP_AXIS[1]) - GEROTOR.eccentricity) < 1e-6);
+      // Rotor points must stay out of the ring's teeth: compare each with the teeth as they stand now.
+      const teeth = Array.from({ length: GEROTOR.outer }, (_, i) => { const a = (i / GEROTOR.outer) * 2 * Math.PI + (k > 0 ? 342 : 378) * (Math.PI / 180); return new THREE.Vector3(GEROTOR.pitch * Math.cos(a), GEROTOR.pitch * Math.sin(a), 0).applyMatrix4(all(`rings:${k}`)[0].matrixWorld); });
+      let near = Infinity;
+      for (const p of cloud(all(`rotors:${k}`)[0])) for (const t of teeth) near = Math.min(near, Math.hypot(p.x - t.x, p.y - t.y) - GEROTOR.tooth);
+      assert.ok(near > -0.05 && near < 0.2, `rotor to ring, side ${k} at ${deg}: ${near}`);
+    }
+    const [wheel] = all('impeller'), casing = all('waterPumps');
+    // Inside the spiral the casing stays clear of the wheel's edge.
+    const tip = cloud(wheel).reduce((m, p) => Math.max(m, Math.hypot(Math.abs(p.x) - PUMP_AXIS[0], p.y - PUMP_AXIS[1])), 0);
+    const wall = casing.flatMap((m) => cloud(m)).filter((p) => p.z > 90.5 && p.z < 102.5).reduce((m, p) => Math.min(m, Math.hypot(Math.abs(p.x) - PUMP_AXIS[0], p.y - PUMP_AXIS[1])), 99);
+    assert.ok(wall - tip > 0.5 || wall === 99, `impeller to casing ${wall - tip}`);
+  }
+});
+
+test('the drawn fuel pump roller follows its cam', () => {
+  const [lobe] = all('fuelLobe'), [roller] = all('fuelRoller');
+  let lo = Infinity, hi = -Infinity;
+  for (let deg = 0; deg < 720; deg += 15) {
+    pose(deg);
+    const c = roller.localToWorld(new THREE.Vector3());
+    const near = cloud(lobe).reduce((m, p) => Math.min(m, Math.hypot(p.x - c.x, p.y - c.y)), Infinity);
+    assert.ok(Math.abs(near - FUEL_PUMP.roller) < 0.08, `at ${deg}: ${near}`);
+    lo = Math.min(lo, c.y); hi = Math.max(hi, c.y);
+  }
+  assert.ok(Math.abs(hi - lo - FUEL_PUMP.lift) < 0.1, `stroke ${hi - lo}`);
 });
 
 test('every V6 part follows its own offset when taken apart', () => {

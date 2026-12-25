@@ -4,7 +4,7 @@
 
 ![The whole V6 running, with the burn glowing through the metal](docs/engine.jpg)
 
-The whole V6 moves as it should: crankshaft, six cylinders, both heads, 24 valves, four camshafts and their gear train, turbocharger, foil-wrapped exhaust headers, wastegates, plenum, pumps, fuel lines and the main wiring. It is the first step towards a whole car that you can explore down to its smallest part.
+The whole V6 moves as it should: crankshaft, six cylinders, both heads, 24 valves, four camshafts and their gear train, turbocharger, foil-wrapped exhaust headers, wastegates, throttles, plenum, fuel lines, wiring, and water and oil pumps whose rotors turn inside their casings. It is the first step towards a whole car that you can explore down to its smallest part.
 
 ## Look inside
 
@@ -41,7 +41,7 @@ Every number on a part card says where it comes from:
 - **Calculated**: follows from those limits, such as the 53.05 mm stroke.
 - **Representative**: our own plausible choice. Teams keep their real designs secret.
 
-The engine is bolted into the car where the rules say: six studs to the chassis, four to the gearbox, 480 mm between the two faces. The place of the turbo is our own choice. The rules also keep it inside a volume that the FIA publishes only as CAD data for teams and engine makers; we have not seen that file, so the turbo is not checked against it. The pumps are drawn from the outside only.
+The engine is bolted into the car where the rules say: six studs to the chassis, four to the gearbox, 480 mm between the two faces. The place of the turbo is our own choice. The rules also keep it inside a volume that the FIA publishes only as CAD data for teams and engine makers; we have not seen that file, so the turbo is not checked against it.
 
 The motion is exact for these dimensions. Cam lobes are computed from the path of the follower, and the piston crown is shaped so the closed chamber gives 16:1. The six cylinders fire 1-5-2-6-3-4 at gaps of 150° and 90°, as a 90° V6 with three crank pins must. Turbo speed is drawn at a fixed 12 times crank speed; the real one follows the exhaust gas. The flame starts at the plug, spreads, cools as the gas expands and leaves with the exhaust; its timing is representative and its look is a visual aid. Closed metal lets it shine through, and `?flame=0` hides it. This is not a combustion simulation.
 
@@ -51,7 +51,7 @@ The motion is exact for these dimensions. Cam lobes are computed from the path o
 |---|---|---|
 | 1 | One running cylinder with part cards | Done |
 | 2 | The whole V6: block, heads, camshafts, turbo, exhaust, sections | Done |
-| 2.5 | A more realistic look. WebGPU was tried and helped only a little. The outside now follows photos of real engines and the FIA mounting points: triangular side frames, slim cam covers, one foil-wrapped exhaust bundle, a round plenum, a front cover, a turbo close behind the engine, pumps, hoses and main wiring. Next: finer detail, and pumps with real insides | In progress |
+| 2.5 | A more realistic look. WebGPU was tried and helped only a little. The outside now follows photos of real engines and the FIA mounting points: triangular side frames, slim cam covers, one foil-wrapped exhaust bundle, a round plenum, a front cover, a turbo close behind the engine, and the pipes, cables and sensors around it. The pumps have real insides and are driven by gears from the crank | In progress |
 | 3 | The power unit: MGU-K, battery and cooling | Planned |
 | 4 | The whole car | Planned |
 | 5 | Workshop: change dimensions and see what happens | Planned |
@@ -69,10 +69,10 @@ Frames per second at 1280x720, no cap, playing:
 
 | | GTX 1050 | Intel HD 630 |
 |---|---|---|
-| Standard, whole engine | 116 | 22 |
-| New view, whole engine | 75 | 19 |
-| Standard, cut across | 69 | 17 |
-| New view, cut across | 55 | 15 |
+| Standard, whole engine | 97 | 21 |
+| New view, whole engine | 70 | 17 |
+| Standard, cut across | 76 | 17 |
+| New view, cut across | 55 | 14 |
 
 Measured with a cool chip. Once it reaches about 85 °C, the cut views fall to around 50, the new view slightly below.
 

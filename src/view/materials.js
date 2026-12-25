@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 
 // Finest detail per finish, cycles per mm. Detail fades out before a pixel can no longer resolve it.
-const FINEST = [4, 3.7, 7, 9, 5, 3, 0.35, 4, 0.2];
+const FINEST = [4, 3.7, 7, 9, 5, 3, 0.35, 4, 0.2, 0.2];
 const NOISE = /* glsl */ `
 varying vec3 vObj;
 float h31(vec3 p){ p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
@@ -26,6 +26,9 @@ float detail(vec3 p){
 #elif FINISH == 6
   vec2 w = vec2(p.x + p.y, p.z)/4.5; float k = mod(floor(w.x)+floor(w.y), 4.); // carbon twill
   return k < 2. ? .5+.5*sin(fract(w.x)*3.1416) : .35*sin(fract(w.y)*3.1416);
+#elif FINISH == 9
+  vec2 w = vec2(p.x + p.y, p.z)/5.; float k = mod(floor(w.x)+floor(w.y), 4.); // carbon with wide tows
+  return k < 2. ? .55+.45*sin(fract(w.x)*3.1416) : .4*sin(fract(w.y)*3.1416);
 #elif FINISH == 8
   return vnoise(p*.16)*.7 + vnoise(p*.4)*.3;                      // creases in hand-fitted foil
 #else
@@ -64,6 +67,8 @@ function metal({ color, rough, metalness = 1, finish = 0, bump = 0.05, grime = 0
         diffuseColor.rgb *= 1. - uGrime * wear;
 #if FINISH == 6
         diffuseColor.rgb *= .55 + .9*d0*keep; roughnessFactor += (.5-d0)*.25*keep;
+#elif FINISH == 9
+        diffuseColor.rgb *= 1. + 1.25*(d0-.5)*keep; roughnessFactor += (.5-d0)*.3*keep;
 #elif FINISH == 7
         // Nickel alloy does not rust. Heat leaves a dark grey oxide with only a hint of straw and blue.
         float heat = smoothstep(.3, .7, vnoise(vObj*.012 + 3.));
@@ -121,7 +126,7 @@ export const MATERIALS = {
   port: metal({ color: 0x77797b, rough: 0.5, finish: 1, bump: 0.05, side: THREE.DoubleSide }),
   seat: metal({ color: 0xa8794a, rough: 0.26, finish: 0, bump: 0.01 }),
   ceramic: metal({ color: 0xe9e6de, rough: 0.22, metalness: 0, finish: 0, bump: 0.004, grime: 0.05, clearcoat: 0.8, clearcoatRoughness: 0.15 }),
-  carbon: metal({ color: 0x2b2d31, rough: 0.42, metalness: 0.3, finish: 6, bump: 0.0, grime: 0.02, clearcoat: 1, clearcoatRoughness: 0.06 }),
+  carbon: metal({ color: 0x3a3c40, rough: 0.4, metalness: 0.6, finish: 9, bump: 0.0, grime: 0.02, clearcoat: 0.7, clearcoatRoughness: 0.09 }),
   inconel: metal({ color: 0x6b6b6c, rough: 0.31, finish: 7, bump: 0.012, grime: 0.05 }),
   castIron: metal({ color: 0x5a5b5e, rough: 0.5, finish: 1, bump: 0.07, grime: 0.1 }),
   cover: metal({ color: 0xb4b7ba, rough: 0.4, finish: 0, bump: 0.02, grime: 0.03 }),
@@ -131,6 +136,7 @@ export const MATERIALS = {
   wheelHot: metal({ color: 0x77777a, rough: 0.34, finish: 0, bump: 0.02, grime: 0.1 }),
   hose: metal({ color: 0x3a3c40, rough: 0.6, metalness: 0.15, finish: 6, bump: 0, grime: 0.05 }),
   rubber: metal({ color: 0x1c1d1f, rough: 0.62, metalness: 0, finish: 0, bump: 0.02, grime: 0.08 }),
+  sleeve: metal({ color: 0x8f9296, rough: 0.55, metalness: 0.2, finish: 6, bump: 0, grime: 0.05 }),
   fitting: metal({ color: 0x2456a6, rough: 0.27, finish: 0, bump: 0.008, grime: 0.05 }),
   steel: metal({ color: 0xa9adb1, rough: 0.26, finish: 2, bump: 0.02 }),
 };
