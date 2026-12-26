@@ -58,6 +58,12 @@ export function carHall(renderer, studio, inner) {
   const target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, stencilBuffer: true, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
   target.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedInt248Type); target.depthTexture.format = THREE.DepthStencilFormat;
   const eye = new THREE.PerspectiveCamera(); eye.layers.set(MIRRORED);
+  // The mirror layer has no lamps. Give it its own scene so changing the light count twice
+  // doesn't make three.js look up every finish on the car again. Read the same posed objects.
+  const reflected = new THREE.Scene();
+  reflected.matrixWorldAutoUpdate = false;
+  reflected.children = scene.children;
+  reflected.environment = scene.environment;
   const project = new THREE.Matrix4(), look = new THREE.Vector3(), at = new THREE.Vector3(), clear = new THREE.Color();
 
   // Contact shadow: the car seen from below, dark where it is near the floor, then blurred.
@@ -133,9 +139,9 @@ float reach(vec2 uv){ float z = textureLod(uDeep, uv, 0.).r; return uRange.x * u
   const drawContact = (planes) => {
     from.position.set(0, floor.position.y, 0); from.lookAt(0, floor.position.y + 1, 0); from.updateMatrixWorld();
     ink.clippingPlanes = planes;
-    scene.overrideMaterial = ink;
-    renderer.setRenderTarget(near); renderer.setClearColor(0, 1); renderer.clear(); renderer.render(scene, from);
-    scene.overrideMaterial = null;
+    reflected.overrideMaterial = ink;
+    renderer.setRenderTarget(near); renderer.setClearColor(0, 1); renderer.clear(); renderer.render(reflected, from);
+    reflected.overrideMaterial = null;
     for (const [a, b, x, y] of [[near, soft, 1, 0], [soft, near, 0, 1], [near, soft, 1, 0], [soft, near, 0, 1]]) {
       wipe.uniforms.map.value = a.texture; wipe.uniforms.go.value.set(x / SIZE[0], (y / SIZE[1]));
       renderer.setRenderTarget(b); renderer.render(page, flat);
@@ -153,7 +159,7 @@ float reach(vec2 uv){ float z = textureLod(uDeep, uv, 0.).r; return uRange.x * u
     eye.projectionMatrix.copy(camera.projectionMatrix); eye.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
     project.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(eye.projectionMatrix).multiply(eye.matrixWorldInverse);
     shared.uRange.value.set(camera.near, camera.far); shared.uTexel.value.set(1 / w, 1 / h);
-    renderer.setRenderTarget(target); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(scene, eye);
+    renderer.setRenderTarget(target); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(reflected, eye);
   };
   const size = new THREE.Vector2();
   return {

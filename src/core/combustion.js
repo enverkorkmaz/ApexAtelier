@@ -20,3 +20,6 @@ export function combustion(deg) {
     heat: Math.min(1, t * 6) * expansion * blowdown,
   };
 }
+
+/** 0..1: a short mark for "this cylinder fires now". Over well before the next one, 90 degrees later at the soonest. */
+export const flash = ({ spark, burnt, heat }) => Math.min(1, spark + 1.6 * heat * (1 - burnt));

@@ -29,7 +29,7 @@ export function createSection(root, unit, gpu = null) {
     mesh.geometry.computeBoundingBox();
     const { min, max } = mesh.geometry.boundingBox;
     const box = Array.from({ length: 8 }, (_, k) => new THREE.Vector3(k & 1 ? max.x : min.x, k & 2 ? max.y : min.y, k & 4 ? max.z : min.z));
-    return { mesh, order: 10 + i * 2, on: false, made: null, box };
+    return { mesh, order: 10 + i * 2, on: false, made: null, box, last: null, cut: null };
   });
   const make = (c) => {
     const solid = new THREE.Mesh(c.mesh.geometry, count);
@@ -37,19 +37,21 @@ export function createSection(root, unit, gpu = null) {
     solid.userData.aid = true; solid.layers.enable(SOLO);
     c.mesh.add(solid);
     solid.updateWorldMatrix(false, false);
+    solid.matrixAutoUpdate = false; // always at its parent's origin
     const own = c.mesh.userData.metal ?? c.mesh.userData.own ?? c.mesh.material;
     const cap = new THREE.Mesh(quad, gpu ? gpu.toNode(cutFace(own)) : cutFace(own));
+    // The new slice below sets both matrices. The scene's earlier pass only knew the old one.
+    cap.matrixAutoUpdate = cap.matrixWorldAutoUpdate = false;
     cap.renderOrder = c.order + 1; cap.raycast = () => {}; cap.layers.enable(SOLO);
     holder.add(cap);
     c.made = [solid, cap];
   };
-  let active = false, only = null;
+  let active = false, only = null, drawn = false;
   const facingZ = new THREE.Vector3(0, 0, 1), toPlane = new THREE.Matrix4(), at = new THREE.Matrix4();
   const corner = Array.from({ length: 8 }, () => new THREE.Vector3());
   const EDGES = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
   /** Where the plane cuts a part's box: [x0, y0, x1, y1] on the plane. null: untouched, false: wholly cut away. */
   const slice = (c) => {
-    at.multiplyMatrices(toPlane, c.mesh.matrixWorld);
     let gone = true;
     c.box.forEach((p, i) => { if (corner[i].copy(p).applyMatrix4(at).z >= 0) gone = false; });
     if (gone) return false;
@@ -77,16 +79,28 @@ export function createSection(root, unit, gpu = null) {
       if (gpu) { gpu.clip.clippingPlanes = [plane]; gpu.clip.enabled = active; }
       else setClipping(active ? [plane] : null);
       // The gas volume clips itself in its shader.
-      for (const o of aids) o.material.uniforms.cut.value.set(...(active ? [...plane.normal, plane.constant] : [0, 0, 0, 1]));
+      for (const o of aids) o.material.uniforms?.cut.value.set(...(active ? [...plane.normal, plane.constant] : [0, 0, 0, 1]));
     },
     /** Call after posing: only meshes the plane really crosses cost anything. */
     update() {
+      if (!active && !drawn) return;
+      drawn = active;
       let layer = 0;
       if (active) { holder.updateWorldMatrix(true, false); toPlane.copy(holder.matrixWorld).invert(); }
       for (const c of caps) {
         let seen = active && (!only || only.has(c.mesh));
         for (let o = c.mesh.parent; seen && o; o = o.parent) if (!o.visible) seen = false;
-        const cut = seen ? slice(c) : null, on = Boolean(cut);
+        // A part at rest relative to the plane keeps its slice. Its layer can still change
+        // when another part moves through the plane ahead of it.
+        if (seen) {
+          at.multiplyMatrices(toPlane, c.mesh.matrixWorld);
+          if (!c.last?.equals(at)) {
+            c.last ??= new THREE.Matrix4();
+            c.last.copy(at);
+            c.cut = slice(c);
+          }
+        }
+        const cut = seen ? c.cut : null, on = Boolean(cut);
         c.mesh.visible = cut !== false; // nothing of it is left to draw
         if (on && !c.made) make(c);
         // The cap only has to cover the part's own slice; full-screen caps are what makes a cut slow.
@@ -95,11 +109,12 @@ export function createSection(root, unit, gpu = null) {
           const cap = c.made[1], [x0, y0, x1, y1] = cut;
           cap.position.set((x0 + x1) / 2, (y0 + y1) / 2, -0.02 * ++layer);
           cap.scale.set((x1 - x0) / 2 + 0.1, (y1 - y0) / 2 + 0.1, 1);
+          cap.updateMatrix();
+          cap.matrixWorld.multiplyMatrices(holder.matrixWorld, cap.matrix);
         }
         if (c.made && c.on !== on) for (const m of c.made) m.visible = on;
         c.on = on;
       }
-      if (active) holder.updateMatrixWorld();
     },
     /** Cut faces only for these meshes, while a part stands alone; null: for all. */
     only(set) { only = set; },

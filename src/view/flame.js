@@ -1,12 +1,13 @@
 // The burning gas in one cylinder: a small ray-marched volume, cut by the section plane like the metal.
-// A view aid, not a part.
+// On a closed engine nothing of it shows; there the lid over the firing cylinder's coil lights up instead. View aids, not parts.
 import * as THREE from 'three';
 import { SPEC, RAD, roofHeight } from '../core/spec.js';
 import { strokeName, crownHeight, wrap } from '../core/kinematics.js';
-import { combustion } from '../core/combustion.js';
+import { combustion, flash } from '../core/combustion.js';
 
 export const BORE = SPEC.bore / 2 - 0.6, TOP = roofHeight(0) + 0.5;
 const R = BORE, LOW = crownHeight(180) - 1;
+const LIT = 0.9; // how bright a lid gets
 const FRESH = { intake: [0.16, 0.4, 0.9], compression: [0.2, 0.45, 0.85], power: [0.2, 0.45, 0.85], exhaust: [0.32, 0.25, 0.2] };
 
 const vertexShader = `
@@ -20,7 +21,7 @@ const fragmentShader = `
 varying vec3 vP; varying vec3 vEye;
 uniform mat4 modelMatrix, modelViewMatrix, projectionMatrix;
 uniform vec4 cut; uniform vec3 fresh;
-uniform float crown, radius, heat, spark, haze, seed, gain, through;
+uniform float crown, radius, heat, spark, haze, seed, gain;
 float hash(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float noise(vec3 x){
   vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
@@ -60,9 +61,6 @@ void main(){
     float dens = inside * (.012 + .055 * m) * smoothstep(0., .25, heat);
     float glow = edge * heat * .05;
     float s = spark * exp(-dot(p - plug, p - plug) / 14.);
-    // Seen through closed metal the volume has no hard outline.
-    float soft = mix(1., 1. - smoothstep(.25, .98, length(p.xz) / 39.4), through);
-    dens *= soft; glow *= soft;
     float mist = haze * (1. - inside) * (.5 + n);
     float k = dens + glow + mist + s;
     vec3 e = (fire * (dens * (.45 + 2.1 * temp * temp) + glow * 1.6) + fresh * mist + vec3(.75, .85, 1.) * s * 5.);
@@ -70,11 +68,10 @@ void main(){
     light += clear * e * (1. - keep) / max(k, 1e-5);
     clear *= keep;
   }
-  float show = gain;
-  gl_FragColor = vec4(light * show, (1. - clear) * show * mix(1., .3, through));
+  gl_FragColor = vec4(light, 1. - clear) * gain;
   if (gl_FragColor.a < .002) discard;
   vec4 e = projectionMatrix * modelViewMatrix * vec4(o + d * t0, 1.);
-  gl_FragDepth = through > .5 ? 0. : clamp(e.z / e.w * .5 + .5, 0., 1.);
+  gl_FragDepth = clamp(e.z / e.w * .5 + .5, 0., 1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -86,9 +83,19 @@ const material = new THREE.ShaderMaterial({
   uniforms: {
     cut: { value: new THREE.Vector4(0, 0, 0, 1) }, fresh: { value: new THREE.Color() },
     crown: { value: 0 }, radius: { value: 0 }, heat: { value: 0 }, spark: { value: 0 }, haze: { value: 0 },
-    seed: { value: 0 }, gain: { value: 1 }, through: { value: 0 },
+    seed: { value: 0 }, gain: { value: 1 },
   },
 });
+
+// Light added on top of the lid, cool so that nobody takes it for fire. Parts in front of the lid hide it as usual.
+const shine = new THREE.MeshBasicMaterial({ color: 0x4fa8ff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
+// Stronger where the surface turns away, so the lid keeps its shape and reads as lit, not painted.
+shine.onBeforeCompile = (s) => {
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vRim;')
+    .replace('#include <project_vertex>', '#include <project_vertex>\nvRim = 1. - abs(dot(normalize(normalMatrix * normal), normalize(mvPosition.xyz)));');
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vRim;')
+    .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= .35 + 1.9 * vRim * vRim;');
+};
 
 /** Flames for a whole engine, sharing one light that follows the hottest cylinder. */
 export function createFlames(root) {
@@ -96,33 +103,44 @@ export function createFlames(root) {
   light.userData.aid = true;
   root.add(light);
   const list = [], at = new THREE.Vector3();
-  let on = true, gain = 1, through = false, clear = () => 1, best = 0, size = 1;
+  let on = true, gain = 1, closed = false, best = 0, size = 1;
   return {
     /**
-     * shown: draw it. gain 0..1 calms fast playback. through: glow through closed metal, and
-     * clear(mesh) says how much of it nothing else hides, 0..1. size: how small the engine is drawn in the scene.
+     * shown: draw it. gain 0..1 calms fast playback. closed: metal all round, so the lids light up and no fire is seen.
+     * size: how small the engine is drawn in the scene.
      */
-    set(v) { on = v.shown ?? on; gain = v.gain ?? gain; through = v.through ?? through; clear = v.clear ?? clear; if (v.size) { size = v.size; light.distance = 1.1 * size; } },
+    set(v) { on = v.shown ?? on; gain = v.gain ?? gain; closed = v.closed ?? closed; if (v.size) { size = v.size; light.distance = 1.1 * size; } },
     begin() { best = 0; light.intensity = 0; },
-    add(parent) {
+    /** lid: { shape, on }, the cover over this cylinder's coil and the group it stands in. */
+    add(parent, lid = null) {
       const mesh = new THREE.Mesh(shape, material.clone());
       mesh.name = 'gas'; mesh.userData.aid = true; mesh.raycast = () => {};
       mesh.renderOrder = 5000; mesh.castShadow = false;
       parent.add(mesh); list.push(mesh);
+      let lamp = null;
+      if (lid) {
+        lamp = new THREE.Mesh(lid.shape, shine.clone());
+        lamp.material.onBeforeCompile = shine.onBeforeCompile;
+        lamp.name = 'firing'; lamp.userData.aid = true; lamp.raycast = () => {}; lamp.visible = false;
+        lid.on.add(lamp);
+      }
       return (deg, assembled) => {
         const a = wrap(deg), c = combustion(a), stroke = strokeName(a);
-        mesh.visible = on && assembled && !(through && c.heat < 0.02 && c.spark < 0.02);
+        if (lamp) {
+          lamp.material.opacity = LIT * flash(c) * gain;
+          lamp.visible = on && assembled && closed && lamp.material.opacity > 0.004;
+        }
+        mesh.visible = on && assembled && !closed;
         if (!mesh.visible) return;
         const u = mesh.material.uniforms; // looked up here because the WebGPU view swaps the material
         u.crown.value = crownHeight(a) + 0.4;
         u.radius.value = c.radius; u.heat.value = c.heat; u.spark.value = c.spark;
-        u.haze.value = through ? 0 : 0.0018;
+        u.haze.value = 0.0018;
         u.fresh.value.setRGB(...FRESH[stroke]);
         u.seed.value = a * 0.035;
-        u.gain.value = gain * (through ? 0.9 * clear(mesh) : 1);
-        u.through.value = through ? 1 : 0;
+        u.gain.value = gain;
         const power = c.burnt * c.heat;
-        if (!through && power > best) {
+        if (power > best) {
           best = power;
           light.intensity = 2.6 * power * gain * size * size;
           at.set(0, (u.crown.value + TOP) / 2, 0);

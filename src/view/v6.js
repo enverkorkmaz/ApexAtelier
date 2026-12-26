@@ -329,7 +329,8 @@ export function* v6Steps({ electric = false } = {}) {
       add(g, merge([...list, ...caps]), M.cover);
       add(g, merge([boltsY(lugs, 3.2, 240, 246), boltsY(long, 3, VALLEY + 1.6, VALLEY + 6)]), M.steel);
     }
-    // ---- coil covers, one over each plug
+    // ---- coil covers, one over each plug; a skin over each lights up when its cylinder fires
+    let skins;
     {
       const g = part('coilCovers', along(0, 610), B);
       const box = (w, l, y0, y1, r, bevel) => {
@@ -338,6 +339,7 @@ export function* v6Steps({ electric = false } = {}) {
           for (let i = 0; i <= 6; i++) { const a = (a0 + i * 15) * RAD; p.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); }
         return slab(poly(p), y0, y1, bevel).applyMatrix4(FLIP_Z);
       };
+      skins = ROWS.map((z) => box(15.8, 22.2, VALLEY + 3, VALLEY + 21.2, 4.2, 2.4).translate(1.4, 0, z));
       const lids = [], studs = [], plugs = [];
       for (const z of ROWS) {
         lids.push(box(14.6, 31, VALLEY + 0.4, VALLEY + 4, 5, 0.7).translate(1.4, 0, z), box(15.6, 22, VALLEY + 3, VALLEY + 21, 4, 2.4).translate(1.4, 0, z));
@@ -450,7 +452,7 @@ export function* v6Steps({ electric = false } = {}) {
       }
       fill(part('sparkPlug', along(0, 520), cyl), P.plugPieces());
       fill(part('injector', along(-120, 235), cyl), P.injectorPieces());
-      cylinders.push({ ...c, s, rod, piston, valves, gas: flames.add(cyl) });
+      cylinders.push({ ...c, s, rod, piston, valves, gas: flames.add(cyl, { shape: skins[c.row], on: B }) });
     }
 
     // ---- fuel rail under the runners, one stub to each injector

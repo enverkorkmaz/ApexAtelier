@@ -8,6 +8,7 @@ import { createPacker } from './compact.js';
 import { watch } from './rig.js';
 import { startLights } from './loading.js';
 import { nearFirst } from './order.js';
+import { carDraws } from './draw.js';
 import { createSection } from './section.js';
 import { createSolo } from './solo.js';
 import { MATERIALS, highlighted } from './materials.js';
@@ -527,40 +528,6 @@ $('export').onclick = async () => {
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 };
 
-/** Share of a cylinder's burn that no cooler, tank or air pipe hides, for the glow through closed metal. */
-const SCREENS = (UNIT ? [...COOLING, 'compressorHousing'] : []).flatMap(meshesOf).filter((m) => /Tanks$|Fins$|oilTank|coolantTank$|Air$|AirJoints$|^compressorHousing$/.test(m.name));
-const PROBES = [[0, 0], [28, 0], [-28, 0], [0, 28], [0, -28], [20, 20], [-20, -20]].map(([x, z]) => new THREE.Vector3(x, 196, z));
-const CELL = 7 * SCALE, probe = new THREE.Vector3(), step = new THREE.Vector3();
-const cellAt = (v) => ((Math.floor(v.x / CELL) + 512) * 1024 + Math.floor(v.y / CELL) + 512) * 1024 + Math.floor(v.z / CELL) + 512;
-let filled = null;
-/** Coarse cells that the screens fill, 7 mm wide: far cheaper to look through than their triangles. */
-function fill() {
-  const cells = new Set(), v = [0, 1, 2].map(() => new THREE.Vector3()), q = new THREE.Vector3();
-  for (const m of SCREENS) {
-    const { index, attributes: { position: p } } = m.geometry;
-    for (let i = 0; i < (index ?? p).count; i += 3) {
-      v.forEach((w, k) => w.fromBufferAttribute(p, index ? index.getX(i + k) : i + k).applyMatrix4(m.matrixWorld));
-      const n = Math.max(1, Math.ceil(Math.max(v[0].distanceTo(v[1]), v[1].distanceTo(v[2]), v[2].distanceTo(v[0])) / CELL));
-      for (let a = 0; a <= n; a++) for (let b = 0; b <= n - a; b++) cells.add(cellAt(q.copy(v[0]).multiplyScalar(a / n).addScaledVector(v[1], b / n).addScaledVector(v[2], 1 - (a + b) / n)));
-    }
-  }
-  return cells;
-}
-function clear(gas) {
-  if (!SCREENS.length || !$('cooling').checked || shown > 0) return 1; // taken apart, nothing stands in front for long
-  filled ??= fill();
-  let open = 0;
-  for (const p of PROBES) {
-    probe.copy(p).applyMatrix4(gas.matrixWorld);
-    const far = probe.distanceTo(camera.position), n = Math.min(260, Math.floor(far / CELL));
-    step.copy(camera.position).sub(probe).setLength(CELL);
-    let k = 0;
-    while (k < n && !filled.has(cellAt(probe))) { probe.add(step); k++; }
-    if (k === n) open++;
-  }
-  return (open / PROBES.length) ** 3; // a mostly hidden burn should not tint what hides it
-}
-
 /** What the car does besides the crank. */
 function drive() { return { total: state.total, gear: state.gear, ...eased }; }
 
@@ -609,6 +576,7 @@ for (const e of ['pointerdown', 'pointerup', 'click', 'wheel', 'keydown', 'input
 document.addEventListener('visibilitychange', wake);
 
 const order = nearFirst(renderer, camera, engine.root);
+const drawCar = hall && carDraws(renderer, engine.root);
 scene.matrixWorldAutoUpdate = false; // done once below, after posing
 const clock = new THREE.Timer();
 let frames = 0, since = performance.now(), shown = state.explode, drawn = '', cast = '', mirrored = '', skipped = 0, first = 0;
@@ -634,9 +602,10 @@ renderer.setAnimationLoop((now) => {
   left--;
   drawn = pose;
   engine.setExplode(shown);
-  // Closed metal hides the burn, so it shines through. Above three firings a second it softens instead of flickering.
+  // Closed metal hides the burn; the lid over the firing cylinder lights up instead. Above three firings a second both soften instead of flickering.
   const firings = state.playing ? cyclesPerSecond() * (WHOLE ? 6 : 1) : 0;
-  engine.setFlame({ shown: $('flame').checked && !solo?.on && !tunnel?.on, gain: Math.min(1, 3 / Math.max(firings, 1e-3)), size: CAR ? SCALE / 0.006 : 1, through: WHOLE && $('housing').checked && !section.active() && !(CAR && $('bodywork').checked), clear });
+  const wrapped = CAR && $('bodywork').checked && !section.active();
+  engine.setFlame({ shown: $('flame').checked && !solo?.on && !tunnel?.on && !wrapped, gain: Math.min(1, 3 / Math.max(firings, 1e-3)), size: CAR ? SCALE / 0.006 : 1, closed: WHOLE && $('housing').checked && !section.active() });
   engine.pose(state.deg, drive());
   scene.updateMatrixWorld();
   section?.update();
@@ -656,7 +625,8 @@ renderer.setAnimationLoop((now) => {
   if (tunnel?.on) tunnel.frame(run);
   order();
   drawLive(now);
-  studio.render();
+  if (drawCar && !solo.on && !tunnel?.on) drawCar(studio.render);
+  else studio.render();
   solo?.outline();
   if (++frames && now - since > 1000) { window.__apex.fps = (frames * 1000) / (now - since); frames = 0; since = now; }
   // The new view needs a few pictures before its reflections settle. The engine starts when the lights go out.

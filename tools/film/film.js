@@ -112,7 +112,7 @@ export async function ready() { await A.enterTunnel(); tunnel = A.tunnel; tunnel
 
 const CUT = V(0, 0, -1);
 export function frame(t) {
-  engine.setFlame({ shown: t > 25.8 && t < 31.5, gain: 1, size: S / 0.006, through: false, clear: () => 1 }); // before posing, which draws the gas
+  engine.setFlame({ shown: t > 25.8 && t < 31.5, gain: 1, size: S / 0.006, closed: false }); // before posing, which draws the gas
   pose(t); move(t); look(t);
   // Cut across the running engine, in front of the first pair of cylinders.
   const open = ramp(t, 26.6, 27.7) * (1 - ramp(t, 30.7, 31.5)), z = mix(0.35, -1.638, open);

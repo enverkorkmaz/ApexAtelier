@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import * as THREE from 'three';
+import { MATERIALS } from '../src/view/materials.js';
+import { createSection } from '../src/view/section.js';
+
+test('a stationary cut face changes layer when a neighbour leaves the plane', () => {
+  const scene = new THREE.Scene(), root = new THREE.Group(), moving = new THREE.Group();
+  const box = new THREE.BoxGeometry(2, 2, 2);
+  const a = new THREE.Mesh(box, MATERIALS.cast), b = new THREE.Mesh(box, MATERIALS.steel);
+  scene.add(root); root.add(moving, b); moving.add(a);
+  moving.position.x = 3;
+  const section = createSection(root, 1), normal = new THREE.Vector3(0, 0, 1);
+  const draw = () => { scene.updateMatrixWorld(); section.update(); };
+  section.set(normal, 0); draw();
+  assert.ok(a.children[0].matrixWorld.equals(a.matrixWorld));
+  const face = scene.children[1].children[1], z = () => face.matrixWorld.elements[14];
+  assert.equal(section.crossed(), 2);
+  assert.equal(z(), -0.04);
+  moving.position.z = -2; draw();
+  assert.equal(a.visible, false);
+  assert.equal(z(), -0.02);
+  moving.position.z = 0; draw();
+  assert.equal(a.visible, true);
+  assert.equal(z(), -0.04);
+  section.only(new Set([b])); draw();
+  assert.equal(z(), -0.02);
+  section.only(null); section.set(normal, -2); draw();
+  assert.equal(section.crossed(), 0);
+  assert.equal(b.visible, false);
+  section.set(null); draw(); draw();
+  assert.ok(a.visible && b.visible && !face.visible);
+});

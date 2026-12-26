@@ -24,7 +24,7 @@ fn gasNoise(x: vec3f) -> f32 {
 }`, [wgslFn(`
 fn gasHash(q: vec3f) -> f32 { var p = fract(q * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }`)])]);
 const burn = wgslFn(`
-fn gasBurn(o: vec3f, d: vec3f, t: vec2f, pixel: vec2f, fresh: vec3f, radius: f32, heat: f32, spark: f32, haze: f32, seed: f32, through: f32) -> vec4f {
+fn gasBurn(o: vec3f, d: vec3f, t: vec2f, pixel: vec2f, fresh: vec3f, radius: f32, heat: f32, spark: f32, haze: f32, seed: f32) -> vec4f {
   let stepLen = (t.y - t.x) / 26.;
   let jitter = fract(sin(dot(pixel, vec2f(12.9898, 78.233))) * 43758.5453);
   var light = vec3f(0.); let plug = vec3f(0., ${(TOP - 1.7).toFixed(2)}, 0.); var clear = 1.;
@@ -41,9 +41,8 @@ fn gasBurn(o: vec3f, d: vec3f, t: vec2f, pixel: vec2f, fresh: vec3f, radius: f32
     let temp = heat * (.3 + .85 * m);
     var fire = mix(vec3f(.9, .1, .012), vec3f(1., .42, .07), smoothstep(.22, .55, temp));
     fire = mix(fire, vec3f(1., .86, .55), smoothstep(.55, 1.05, temp));
-    let soft = mix(1., 1. - smoothstep(.25, .98, length(p.xz) / 39.4), through);
-    let dens = inside * (.012 + .055 * m) * smoothstep(0., .25, heat) * soft;
-    let glow = edge * heat * .05 * soft;
+    let dens = inside * (.012 + .055 * m) * smoothstep(0., .25, heat);
+    let glow = edge * heat * .05;
     let s = spark * exp(-dot(p - plug, p - plug) / 14.);
     let mist = haze * (1. - inside) * (.5 + n);
     let k = dens + glow + mist + s;
@@ -52,7 +51,7 @@ fn gasBurn(o: vec3f, d: vec3f, t: vec2f, pixel: vec2f, fresh: vec3f, radius: f32
     light += clear * e * (1. - keep) / max(k, 1e-5);
     clear *= keep;
   }
-  return vec4f(light, (1. - clear) * mix(1., .3, through));
+  return vec4f(light, 1. - clear);
 }`, [fbm]);
 
 /** Blended with zero alpha: keeps the normals and motion already written behind a transparent layer. */
@@ -64,7 +63,7 @@ export function flameMaterial() {
   Object.assign(m, { side: THREE.BackSide, transparent: true, depthWrite: false, lights: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
   const u = m.uniforms = {
     cut: uniform(new THREE.Vector4(0, 0, 0, 1)), fresh: uniform(new THREE.Color()),
-    crown: uniform(0), radius: uniform(0), heat: uniform(0), spark: uniform(0), haze: uniform(0), seed: uniform(0), gain: uniform(1), through: uniform(0),
+    crown: uniform(0), radius: uniform(0), heat: uniform(0), spark: uniform(0), haze: uniform(0), seed: uniform(0), gain: uniform(1),
   };
   const o = modelWorldMatrixInverse.mul(vec4(cameraPosition, 1)).xyz.toVar();
   const d = positionGeometry.sub(o).normalize().toVar();
@@ -72,10 +71,10 @@ export function flameMaterial() {
   const t = enter({ o, d, crown: u.crown, so, sd }).toVar();
   m.outputNode = Fn(() => {
     t.y.lessThanEqual(t.x).discard();
-    return burn({ o, d, t, pixel: screenCoordinate.xy, fresh: u.fresh, radius: u.radius, heat: u.heat, spark: u.spark, haze: u.haze, seed: u.seed, through: u.through }).mul(u.gain);
+    return burn({ o, d, t, pixel: screenCoordinate.xy, fresh: u.fresh, radius: u.radius, heat: u.heat, spark: u.spark, haze: u.haze, seed: u.seed }).mul(u.gain);
   })();
   m.mrtNode = UNTOUCHED;
   const e = cameraProjectionMatrix.mul(modelViewMatrix).mul(vec4(o.add(d.mul(t.x)), 1));
-  m.depthNode = u.through.greaterThan(0.5).select(0, e.z.div(e.w).clamp(0, 1));
+  m.depthNode = e.z.div(e.w).clamp(0, 1);
   return m;
 }

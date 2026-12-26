@@ -141,22 +141,23 @@ assert.ok(await differ(one, await seen()) > 1000, 'the smoke flows'); await page
 await page.click('#tunnel'); await page.waitForTimeout(1200);
 assert.deepEqual(await place(), home, 'back from the tunnel'); assert.equal(await looks(), dressed, 'with its own finishes');
 
-// The burn must really show: closed, cut open, and in the single cylinder.
-for (const q of ['?model=v6&deg=60&lang=en&clean=1', '?model=v6&deg=60&lang=en&clean=1&cut=across', '?model=cylinder&deg=30&lang=en&clean=1']) {
+// The burn must really show cut open, without housings and in the single cylinder. A closed engine shows no fire: one lid lights up, in a cool colour.
+for (const [q, closed] of [['?model=v6&deg=60&lang=en&clean=1&cut=across'], ['?model=v6&deg=60&lang=en&clean=1&housing=0'], ['?model=cylinder&deg=30&lang=en&clean=1'], ['?model=v6&deg=285&lang=en&clean=1', true], ['?model=unit&deg=285&lang=en&clean=1&cooling=0', true], ['?model=car&deg=285&lang=en&clean=1&body=0&cooling=0', true]]) {
   const shot = async (extra) => { await open(q + extra); await page.waitForTimeout(500); return (await page.screenshot()).toString('base64'); };
   const pair = [await shot(''), await shot('&flame=0')];
-  const changed = await page.evaluate(async (images) => {
+  const [fire, cool] = await page.evaluate(async ([images, shut]) => {
     const [a, b] = await Promise.all(images.map(async (s) => {
       const i = new Image(); i.src = `data:image/png;base64,${s}`; await i.decode();
       const c = new OffscreenCanvas(i.width, i.height).getContext('2d'); c.drawImage(i, 0, 0);
       return c.getImageData(0, 0, i.width, i.height).data;
     }));
-    let n = 0;
-    for (let i = 0; i < a.length; i += 4) if (a[i] - b[i] > 40 && a[i] > a[i + 2] + 30) n++;
-    return n;
-  }, pair);
-  console.log('flame', q, changed, 'pixels');
-  assert.ok(changed > 800, `flame visible in ${q}`);
+    let n = 0, m = 0;
+    for (let i = 0; i < a.length; i += 4) { const red = a[i] - b[i], blue = a[i + 2] - b[i + 2]; if (shut ? red > blue + 4 : red > 40 && a[i] > a[i + 2] + 30) n++; if (a[i + 2] - b[i + 2] > 12 && a[i + 2] >= a[i]) m++; }
+    return [n, m];
+  }, [pair, Boolean(closed)]);
+  console.log('flame', q, fire, 'fire pixels', cool, 'lid pixels');
+  if (closed) { assert.ok(fire < 5, `no fire outside in ${q}`); assert.ok(cool > 40, `a lid lights up in ${q}`); }
+  else assert.ok(fire > 800, `flame visible in ${q}`);
 }
 
 // One part alone, in every model: nothing else is drawn, it keeps moving, it can be cut, and the way back leaves everything as it was.
