@@ -221,6 +221,15 @@ Needs a graphics chip with WebGPU and `npm run dev`. On a GTX 1050 one wing posi
 
 With the environment variable `QUICK=1` the second line uses boxes of 20 mm, for a rough look.
 
+### Make the film
+
+A 74-second film of the app, in English: the car comes apart, is built again from the crankshaft outwards, and goes into the wind tunnel. Needs `npm run dev`, [ffmpeg](https://ffmpeg.org), and Python with `numpy` and `scipy`.
+
+    node tools/film/make.mjs               # the whole film, to shots/film/apex-atelier.mp4
+    node tools/film/make.mjs words join    # only new words on the pictures already there
+
+`FPS=2` gives a quick look, `FPS=60` a smoother film, `WORKERS=3` draws in three browsers at once. When and from where each part arrives, and the camera, are lists at the top of `tools/film/film.js`; the words are in `words.js`, the sound in `sound.py` and `engine.py`.
+
 ### Address options
 
 Add these to the address, joined with `&`, for example `?model=v6&cut=across&deg=60`.

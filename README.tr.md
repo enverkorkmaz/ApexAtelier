@@ -221,6 +221,15 @@ WebGPU destekli bir ekran kartı ve açık bir `npm run dev` gerekir. GTX 1050'd
 
 `QUICK=1` ortam değişkeniyle ikinci satır 20 mm'lik kutularla kaba bir deneme yapar.
 
+### Filmi çek
+
+Uygulamanın 74 saniyelik, İngilizce filmi: araç parçalarına ayrılır, krank milinden dışa doğru yeniden kurulur ve rüzgâr tüneline girer. `npm run dev`, [ffmpeg](https://ffmpeg.org) ve `numpy` ile `scipy` kurulu bir Python ister.
+
+    node tools/film/make.mjs               # filmin tamamı, shots/film/apex-atelier.mp4 dosyasına
+    node tools/film/make.mjs words join    # hazır görüntülerin üstüne yalnızca yeni yazılar
+
+`FPS=2` hızlı bir ön izleme, `FPS=60` daha akıcı bir film verir; `WORKERS=3` aynı anda üç tarayıcıda çizer. Her parçanın ne zaman ve nereden geldiği ile kamera, `tools/film/film.js` dosyasının başındaki listelerdedir; yazılar `words.js`, ses `sound.py` ve `engine.py` içindedir.
+
 ### Adres seçenekleri
 
 Adresin sonuna `&` ile birleştirerek ekle, örneğin `?model=v6&cut=across&deg=60`.
