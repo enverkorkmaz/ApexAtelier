@@ -10,7 +10,7 @@ The car is built from the inside out. A running V6 with its electric motor, batt
 
 [![The film: the car coming apart, with the words Now see everything inside](docs/film.jpg)](docs/film.mp4)
 
-[Watch the film](docs/film.mp4), 74 seconds with sound, or [download it in full quality](<https://github.com/enverkorkmaz/ApexAtelier/raw/film/apex-atelier-film.mp4>) (66 MB). Every picture in it comes from the app.
+[Watch the film](docs/film.mp4), 74 seconds with sound (66 MB). Every picture in it comes from the app.
 
 ## What you can do
 

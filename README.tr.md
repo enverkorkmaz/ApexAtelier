@@ -10,7 +10,7 @@ Araba içeriden dışarıya kuruldu. Sürücünün hücresinin arkasında elektr
 
 [![Film: araba parçalarına ayrılırken, üstünde Now see everything inside yazısı](docs/film.jpg)](docs/film.mp4)
 
-[Filmi izle](docs/film.mp4) (74 saniye, sesli) ya da [tam kalitesini indir](<https://github.com/enverkorkmaz/ApexAtelier/raw/film/apex-atelier-film.mp4>) (66 MB). Her görüntüsü uygulamadan çekildi.
+[Filmi izle](docs/film.mp4) (74 saniye, sesli, 66 MB). Her görüntüsü uygulamadan çekildi.
 
 ## Neler yapabilirsin?
 
