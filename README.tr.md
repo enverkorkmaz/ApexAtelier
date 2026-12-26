@@ -8,6 +8,10 @@
 
 Araba içeriden dışarıya kuruldu. Sürücünün hücresinin arkasında elektrik motoru, bataryası ve soğutmasıyla çalışan bir V6 durur. Sekiz gerçek dişli çifti olan vites kutusu hareketi arka tekerleklere taşır. Çevrelerinde çalışan süspansiyon, dönen ön tekerlekler, frenler, kokpit, taban ve düzlükte yatan kanatlar vardır. Birkaç küçük işaret dışında her parça, tıklayıp kesebileceğin ya da çekip alabileceğin kapalı bir katıdır. Karbon dokusu, boya, panel araları ve vidaları yüzeye çizilmiştir.
 
+[![Film: araba parçalarına ayrılırken, üstünde Now see everything inside yazısı](docs/film.jpg)](docs/film.mp4)
+
+[Filmi izle](docs/film.mp4) (74 saniye, sesli) ya da [tam kalitesini indir](<https://github.com/enverkorkmaz/ApexAtelier/raw/film/apex-atelier-film.mp4>) (66 MB). Her görüntüsü uygulamadan çekildi.
+
 ## Neler yapabilirsin?
 
 - **Çalıştır.** Motor devrini seç, tek bir stroku izleyecek kadar yavaşlat, vites değiştir, direksiyonu çevir, sesi aç.

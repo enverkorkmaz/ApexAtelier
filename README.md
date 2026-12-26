@@ -8,6 +8,10 @@
 
 The car is built from the inside out. A running V6 with its electric motor, battery and cooling sits behind the driver's cell. A gearbox with eight real gear pairs takes the drive to the rear wheels. Around them stand suspension that moves, front wheels that steer, brakes, a cockpit, a floor and wings whose flaps lie flat for the straights. Apart from a few small markings, every part is a closed solid that you can click, cut or pull away. The carbon weave, the paint, the joints between panels and their screws are drawn on the surface.
 
+[![The film: the car coming apart, with the words Now see everything inside](docs/film.jpg)](docs/film.mp4)
+
+[Watch the film](docs/film.mp4), 74 seconds with sound, or [download it in full quality](<https://github.com/enverkorkmaz/ApexAtelier/raw/film/apex-atelier-film.mp4>) (66 MB). Every picture in it comes from the app.
+
 ## What you can do
 
 - **Run it.** Set the engine speed, slow it down to watch one stroke, change gear, steer, and switch the sound on.
