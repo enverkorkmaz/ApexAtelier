@@ -25,7 +25,7 @@ for (const [name, query, clip] of [
   ['motor', '?model=unit&deg=60&clean=1&flame=0&view=motor&cut=middle&cooling=0', { x: 200, y: 50, width: 1200, height: 800 }],
   ['turbo', '?model=v6&deg=60&clean=1&flame=0&view=turbo', all],
   ['parts', '?model=unit&deg=60&clean=1&explode=1', { x: 20, y: 60, width: 1440, height: 840 }],
-  ['app', '?model=v6&deg=60&lang=en&part=exhaustHeaders', all],
+  ['app', '?model=v6&deg=285&lang=en&part=exhaustHeaders', all],
   ['cylinder', '?model=cylinder&deg=30&clean=1', { x: 400, y: 0, width: 800, height: 900 }],
 ]) {
   if (process.argv.length > 2 && !process.argv.includes(name)) continue;

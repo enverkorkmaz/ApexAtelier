@@ -1,6 +1,6 @@
 # Apex Atelier
 
-- English is the main language for code, comments and docs. Every visible string needs English and Turkish. Keep README.tr.md in step with README.md, the roadmap included.
+- English is the main language for code, comments and docs. Every visible string needs English and Turkish. Keep README.tr.md in step with README.md, the roadmap included, and the .tr.md pages in docs with their English ones.
 - `src/core` must never import a renderer. Read `src/core/CONTRACT.md` before changing it.
 - Every dimension carries a source tag: fia, calc or rep. Never present a representative value as a rule. No team names, logos or liveries.
 - Rendering is Three.js for now by user decision. Blender or another engine may replace it, so keep the split and the GLB export working.
